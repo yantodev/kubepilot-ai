@@ -10,7 +10,8 @@ def _number(data: dict, default: float = 0.0) -> float:
     if not results:
         return default
     try:
-        return float(results[0]["value"][1])
+        value = float(results[0]["value"][1])
+        return value if math.isfinite(value) else default
     except (KeyError, TypeError, ValueError, IndexError):
         return default
 
