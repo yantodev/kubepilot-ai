@@ -24,21 +24,31 @@ Kubernetes -> Prometheus -> KubePilot API -> Optimizer -> Policy Guardrails
 Optional LLM: explanation/summarization only; never numeric authority or Kubernetes writer.
 ```
 
-## Quick start
-Requirements: Python 3.11+.
+## Quick start (API + Web)
+
+Requirements: Python 3.11+, Node.js 20+ (LTS recommended), npm, and `curl`.
+
+The runner starts FastAPI and the Next.js dashboard together. On first run it creates `.venv`, installs backend/frontend dependencies, and copies `.env.example` / `web/.env.example` only when the corresponding local files do not exist.
 
 ```bash
 git clone https://github.com/yantodev/kubepilot-ai.git
 cd kubepilot-ai
-cp .env.example .env
-python -m venv .venv
-source .venv/bin/activate
-pip install -e ".[dev]"
-uvicorn kubepilot.main:app --app-dir app --reload
+bash scripts/dev.sh start
 ```
 
-- Health: http://127.0.0.1:8000/health
-- OpenAPI: http://127.0.0.1:8000/docs
+Open the dashboard at http://127.0.0.1:3000. API health is at http://127.0.0.1:8000/health and OpenAPI at http://127.0.0.1:8000/docs.
+
+Runner commands:
+
+```bash
+bash scripts/dev.sh status
+bash scripts/dev.sh logs          # follow both logs
+bash scripts/dev.sh logs api      # or: web
+bash scripts/dev.sh stop
+bash scripts/dev.sh restart
+```
+
+Optional port/host overrides: `API_HOST`, `API_PORT`, `WEB_HOST`, `WEB_PORT`. Runtime logs and PID files are stored under `.run/` (ignored by Git). Review `.env` and `web/.env.local` before connecting external services.
 
 ```bash
 pytest -q
