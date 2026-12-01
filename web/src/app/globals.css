@@ -120,3 +120,36 @@ button,input{font:inherit}button{cursor:pointer}
 :root[data-theme="dark"] .auth-button{background:#202838;border-color:#344055;color:#d5deeb}
 :root[data-theme="dark"] .auth-user{color:#c1ccdb}
 @media(max-width:650px){.auth-user>span{display:none}.auth-button{padding:7px}.auth-local{display:none}}
+
+.governance-panel{padding:18px 19px;margin-bottom:15px}
+.governance-panel .panel-heading h2{display:flex;align-items:center;gap:7px}
+.decision-note{display:flex;flex-direction:column;gap:6px;margin:14px 0 16px;font-size:9px;color:#7d899a}
+.decision-note input{height:33px;border:1px solid #e8edf3;border-radius:8px;padding:0 10px;background:#fafbfd;color:#526075;font-size:9px;outline:none}
+.governance-section-title{display:flex;align-items:center;gap:7px;font-size:10px;font-weight:750;color:#536176;margin:15px 0 7px}
+.governance-section-title span{margin-left:auto;font-size:8px;color:#9aa4b3;font-weight:500}
+.governance-request{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 2px;border-top:1px solid #f0f2f6}
+.governance-request>div:first-child{display:grid;gap:4px}
+.governance-request strong{font-size:10px;color:#46546a}
+.governance-request small,.governance-request span{font-size:8px;color:#929dad}
+.governance-actions{display:flex;align-items:center;gap:6px}
+.governance-actions button{border:1px solid #dceee6;background:#f1faf5;color:#29976d;border-radius:6px;padding:6px 8px;font-size:8px;font-weight:700}
+.governance-actions button.reject{border-color:#f0dfdf;background:#fff6f5;color:#c66f69}
+.governance-actions button:disabled{opacity:.5}
+.request-status{font-size:8px;text-transform:capitalize;padding:4px 6px;border-radius:5px;background:#f4f6f9;color:#7e8999}
+.request-status.approved{background:#eaf7f0;color:#319c72}.request-status.rejected{background:#fff0ef;color:#c66f69}.request-status.pending{background:#fff7e8;color:#b9873b}
+.audit-list{border-top:1px solid #f0f2f6}
+.audit-list>div{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:9px 2px;border-bottom:1px solid #f2f4f7}
+.audit-list strong{font-size:8px;color:#55647a}.audit-list span{grid-column:1/-1;font-size:8px;color:#8994a4}.audit-list small{font-size:7px;color:#a3adba}
+.governance-message{display:flex;align-items:center;gap:7px;background:#eff9f4;border:1px solid #def1e7;color:#31976e;border-radius:8px;padding:9px 10px;margin-top:12px;font-size:8px}
+:root[data-theme="dark"] .governance-section-title,:root[data-theme="dark"] .governance-request strong,:root[data-theme="dark"] .audit-list strong{color:#dbe3ef}
+:root[data-theme="dark"] .decision-note,:root[data-theme="dark"] .governance-request small,:root[data-theme="dark"] .governance-request span,:root[data-theme="dark"] .audit-list span,:root[data-theme="dark"] .audit-list small{color:#a3adbd}
+:root[data-theme="dark"] .decision-note input{background:#202838;border-color:#344055;color:#e3eaf4}
+:root[data-theme="dark"] .governance-request,:root[data-theme="dark"] .audit-list,:root[data-theme="dark"] .audit-list>div{border-color:#2a3445}
+:root[data-theme="dark"] .governance-actions button{background:#19382f;border-color:#28513f;color:#83d5b1}
+:root[data-theme="dark"] .governance-actions button.reject{background:#3a2729;border-color:#60383b;color:#ffaaa6}
+:root[data-theme="dark"] .request-status{background:#29364b;color:#b7c5da}
+:root[data-theme="dark"] .request-status.approved{background:#18372e;color:#83d5b1}
+:root[data-theme="dark"] .request-status.rejected{background:#3a2729;color:#ffaaa6}
+:root[data-theme="dark"] .request-status.pending{background:#3a3020;color:#e5c27e}
+:root[data-theme="dark"] .governance-message{background:#18372e;border-color:#28513f;color:#83d5b1}
+@media(max-width:650px){.governance-request{align-items:flex-start;flex-direction:column}.governance-actions{flex-wrap:wrap}}
