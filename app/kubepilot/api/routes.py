@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from kubepilot.core.config import get_settings
 from kubepilot.observability.monitoring import workloads
 from kubepilot.observability.prometheus import PrometheusClient
-from kubepilot.optimizer.models import WorkloadMetrics
+from kubepilot.optimizer.models import ResourceRecommendation, WorkloadMetrics
 from kubepilot.optimizer.recommender import recommend_resources
 from kubepilot.policy.guardrails import apply_guardrails
 from kubepilot.security.auth import require_roles
@@ -43,9 +43,15 @@ async def live_recommendations(_user=Depends(require_roles("operator", "admin"))
                                   cpu_p95_millicores=max(row["cpu_p95_millicores"], 1),
                                   memory_p95_mib=max(row["memory_p95_mib"], 1),
                                   metrics_age_seconds=int(row.get("metrics_age_seconds", 999999)))
-        candidate = apply_guardrails(recommend_resources(
-            metrics, settings.cpu_safety_factor, settings.memory_safety_factor
-        ), settings)
+        try:
+            candidate = apply_guardrails(recommend_resources(
+                metrics, settings.cpu_safety_factor, settings.memory_safety_factor
+            ), settings)
+        except ValueError:
+            candidate = ResourceRecommendation(
+                rationale=["Metrics are stale or incomplete; refresh telemetry before considering tuning."],
+                requires_investigation=True,
+            )
         items.append({"namespace": row["namespace"], "workload": row["pod"],
                       "observed_at": observed_at.isoformat(),
                       "metrics": metrics.model_dump(),
