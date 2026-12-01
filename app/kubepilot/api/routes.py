@@ -1,27 +1,54 @@
-from fastapi import APIRouter, HTTPException
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException
 
 from kubepilot.core.config import get_settings
+from kubepilot.observability.monitoring import workloads
+from kubepilot.observability.prometheus import PrometheusClient
 from kubepilot.optimizer.models import WorkloadMetrics
 from kubepilot.optimizer.recommender import recommend_resources
 from kubepilot.policy.guardrails import apply_guardrails
+from kubepilot.security.auth import require_roles
 
 router = APIRouter()
 settings = get_settings()
 
 
 @router.post("/v1/recommendations/resources", tags=["recommendations"])
-def resource_recommendation(metrics: WorkloadMetrics) -> dict:
+def resource_recommendation(metrics: WorkloadMetrics,
+                            _user=Depends(require_roles("operator", "admin"))) -> dict:
     try:
-        candidate = recommend_resources(
-            metrics, settings.cpu_safety_factor, settings.memory_safety_factor
-        )
+        candidate = recommend_resources(metrics, settings.cpu_safety_factor, settings.memory_safety_factor)
         safe = apply_guardrails(candidate, settings)
-        return {
-            "mode": "recommendation-only",
-            "namespace": metrics.namespace,
-            "workload": metrics.workload,
-            "recommendation": safe.model_dump(),
-            "note": "No Kubernetes resources were changed.",
-        }
+        return {"mode": "recommendation-only", "namespace": metrics.namespace,
+                "workload": metrics.workload, "recommendation": safe.model_dump(),
+                "note": "No Kubernetes resources were changed."}
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/v1/recommendations/live", tags=["recommendations"])
+async def live_recommendations(_user=Depends(require_roles("operator", "admin"))):
+    client = PrometheusClient(settings.prometheus_url, settings.prometheus_timeout_seconds)
+    try:
+        rows = await workloads(client)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Prometheus metrics unavailable") from exc
+    observed_at = datetime.now(timezone.utc)
+    items = []
+    for row in rows:
+        if "cpu_p95_millicores" not in row or "memory_p95_mib" not in row:
+            continue
+        metrics = WorkloadMetrics(namespace=row["namespace"], workload=row["pod"],
+                                  cpu_p95_millicores=max(row["cpu_p95_millicores"], 1),
+                                  memory_p95_mib=max(row["memory_p95_mib"], 1),
+                                  metrics_age_seconds=0)
+        candidate = apply_guardrails(recommend_resources(
+            metrics, settings.cpu_safety_factor, settings.memory_safety_factor
+        ), settings)
+        items.append({"namespace": row["namespace"], "workload": row["pod"],
+                      "observed_at": observed_at.isoformat(),
+                      "metrics": metrics.model_dump(),
+                      "recommendation": candidate.model_dump(),
+                      "mode": "recommendation-only"})
+    return {"source": "prometheus", "generated_at": observed_at.isoformat(), "items": items}
