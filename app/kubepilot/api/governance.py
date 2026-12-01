@@ -3,7 +3,13 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from kubepilot.audit.store import ChangeRequest, SessionLocal, list_events, list_requests, record_event
+from kubepilot.audit.store import (
+    ChangeRequest,
+    SessionLocal,
+    list_events,
+    list_requests,
+    record_event,
+)
 from kubepilot.security.auth import Principal, require_roles
 
 router = APIRouter(prefix="/v1/governance", tags=["governance"])
