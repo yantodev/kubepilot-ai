@@ -7,7 +7,12 @@ Observability-first Kubernetes workload optimization. This bootstrap is **recomm
 - Typed workload metrics input
 - Deterministic P95-based CPU/memory recommendation
 - Guardrails and fail-closed handling for stale metrics, SLO breaches, and OOM events
-- Read-only Prometheus HTTP client
+- Read-only Prometheus HTTP client and live cluster telemetry API
+- OIDC Authorization Code + PKCE frontend and JWT/JWKS verification
+- Server-side viewer/operator/admin role enforcement
+- P95-based live recommendations and database-backed approval/audit workflow
+- System-aware Light/Dark appearance with manual override
+- Dynamic tuning deliberately disabled; no Kubernetes write adapter
 - Codex-LB configuration for Codex CLI
 - Tests, Dockerfile, Kubernetes starter manifests, and CI
 
@@ -40,6 +45,23 @@ pytest -q
 ruff check .
 ```
 
+## Web dashboard (iOS-inspired)
+
+A responsive Next.js dashboard is available in `web/`.
+
+```bash
+cd web
+cp .env.example .env.local
+npm install
+npm run dev
+```
+
+Open http://localhost:3000. The interface includes an overview, resource utilization charts, cluster health, workload search, AI insight preview, and policy guardrails. It uses an Apple-inspired visual language with system typography, translucent navigation, restrained colors, and rounded surfaces.
+
+**Data status:** dashboard values are sample/demo data. The current API does not yet expose all aggregate metrics shown in the UI. Do not use the dashboard as a live operational source until API integration and authentication are implemented. The UI is read-only and cannot change cluster resources.
+
+See [web/README.md](web/README.md) for frontend details and [docs/integration.md](docs/integration.md) for Prometheus, OIDC, RBAC, database, approval, audit, and safety configuration.
+
 ## Codex-LB
 `.codex/config.toml` configures the `codex-lb` provider with the Responses API. Export the key; do not commit it:
 
@@ -57,4 +79,4 @@ Verify the model ID and base URL with your gateway deployment. The starter uses 
 - LLMs may explain evidence, not authorize changes.
 - Before any future mutation: scoped RBAC, namespace allowlist, bounds, delta limits, cooldown, approval, audit, canary, SLO verification, and rollback are mandatory.
 
-This scaffold is a development starter, not production-ready. See `docs/`.
+This scaffold is a development starter, not production-ready. The live telemetry and recommendation APIs require Prometheus and OIDC configuration. Pod-level metrics are not yet mapped to owning Deployments. Approval records do not apply cluster changes; the tuning endpoint remains fail-closed. Review `docs/integration.md` and `docs/` before deployment.

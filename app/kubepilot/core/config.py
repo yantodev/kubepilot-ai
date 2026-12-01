@@ -19,6 +19,13 @@ class Settings(BaseSettings):
     max_cpu_request_millicores: int = Field(default=8000, ge=1)
     min_memory_request_mib: int = Field(default=64, ge=1)
     max_memory_request_mib: int = Field(default=32768, ge=1)
+    auth_enabled: bool = False
+    auth_jwks_url: str = ""
+    auth_issuer: str = ""
+    auth_audience: str = ""
+    database_url: str = "sqlite:///./kubepilot.db"
+    dynamic_tuning_enabled: bool = False
+    cors_origins: str = "http://localhost:3000"
 
 
 @lru_cache
