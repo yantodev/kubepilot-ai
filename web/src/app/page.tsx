@@ -82,7 +82,7 @@ export default function Dashboard() {
       <section className="main-area">
         <header className="topbar">
           <div className="topbar-left"><button className="icon-button mobile-menu" onClick={() => setMobileNav(true)} aria-label="Open navigation"><Menu size={20} /></button><span className="breadcrumb">Workspace</span><span className="crumb-slash">/</span><strong>{active}</strong></div>
-          <div className="topbar-right"><div className="live-indicator"><i /> Demo environment</div><ThemeToggle /><button className="icon-button notification-button" aria-label="Notifications" onClick={() => setNotice("You’re all caught up. No new notifications.")}><Bell size={18} /><b /></button><div className="top-avatar">YD</div></div>
+          <div className="topbar-right"><div className="live-indicator"><i /> Prometheus workspace</div><ThemeToggle /><button className="icon-button notification-button" aria-label="Notifications" onClick={() => setNotice("You’re all caught up. No new notifications.")}><Bell size={18} /><b /></button><div className="top-avatar">YD</div></div>
         </header>
 
         <div className="content">
@@ -93,7 +93,7 @@ export default function Dashboard() {
 
           {notice && <div className="notice"><Check size={15} />{notice}<button onClick={() => setNotice("")} aria-label="Dismiss"><X size={15} /></button></div>}
 
-          <LiveMonitoring />\n\n          <div className="metric-grid">
+          <LiveMonitoring />\n\n          <div className="demo-note">Preview metrics below are sample data. Use Live cluster telemetry above for current Prometheus readings.</div>\n          <div className="metric-grid">
             <Metric icon={<Boxes size={17} />} label="Total workloads" value="48" delta="4.8%" positive detail="vs. previous period" />
             <Metric icon={<Cpu size={17} />} label="CPU utilization" value="56.8%" delta="2.4%" positive detail="cluster average" />
             <Metric icon={<HardDrive size={17} />} label="Memory usage" value="68.2%" delta="3.1%" negative detail="cluster average" />
