@@ -25,7 +25,7 @@ def recommend_resources(
         f"Memory candidate = ceil(P95 {metrics.memory_p95_mib}Mi x {memory_safety_factor}).",
         "Validate peak traffic, startup behavior, HPA targets, and node capacity.",
     ]
-    if metrics.cpu_throttling_ratio >= 0.10:
+    if metrics.cpu_throttling_ratio is not None and metrics.cpu_throttling_ratio >= 0.10:
         reasons.append("CPU throttling elevated; inspect CPU limits before reducing resources.")
     return ResourceRecommendation(
         cpu_request_millicores=cpu,
