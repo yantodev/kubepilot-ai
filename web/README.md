@@ -1,6 +1,6 @@
 # KubePilot AI Web Dashboard
 
-A responsive, iOS-inspired operations dashboard built with Next.js, React, TypeScript, Tailwind CSS, Recharts, and Lucide icons.
+Responsive iOS-inspired operations dashboard built with Next.js 15, React, TypeScript, Tailwind CSS, Recharts, Lucide, and oidc-client-ts.
 
 ## Run locally
 
@@ -13,17 +13,27 @@ npm run dev
 
 Open http://localhost:3000.
 
-## UI direction
+## Appearance
 
-- Apple-inspired visual language: system typography, restrained color, soft surfaces, translucent navigation, rounded panels, and compact hierarchy.
-- Responsive desktop sidebar and mobile slide-over navigation.
-- Overview, workload, monitoring, AI insights, and policy navigation states.
-- Utilization charts, cluster health, workload table/search, policy status, and recommendation summary.
+- Default appearance follows the operating system via `prefers-color-scheme`.
+- The header appearance control cycles System → Dark → Light → System.
+- Manual selection is saved in browser local storage.
 
-## Data integration status
+## Authentication
 
-The current screen intentionally uses labelled sample data. It is a UI foundation, not a live monitoring console. Connect it to the FastAPI API and Prometheus-backed endpoints before using it operationally. The API currently exposes health and recommendation functionality; it does not yet provide all aggregate metrics shown in this dashboard.
+The browser client uses OIDC Authorization Code + PKCE. Configure `NEXT_PUBLIC_OIDC_AUTHORITY`, `NEXT_PUBLIC_OIDC_CLIENT_ID`, `NEXT_PUBLIC_OIDC_REDIRECT_URI`, and `NEXT_PUBLIC_OIDC_SCOPE`. No client secret belongs in frontend variables. The API access token is attached as a Bearer token to API requests.
+
+When OIDC variables are absent, the UI runs in local-development mode. The backend's development principal is available only when `APP_ENV` is not production and `AUTH_ENABLED=false`. Production API endpoints require a valid token and server-side roles.
+
+## Live data
+
+- Live cluster telemetry polls FastAPI/Prometheus every 30 seconds.
+- Live recommendations are derived from Prometheus workload P95 queries.
+- Approval queue and audit trail use the governance API.
+- Legacy overview cards and utilization chart remain sample data and are labelled as preview. Do not use those preview values for operational decisions.
+
+Configure `NEXT_PUBLIC_API_BASE_URL` to the FastAPI origin. See [../docs/integration.md](../docs/integration.md) for Prometheus requirements, OIDC claims, roles, and backend configuration.
 
 ## Safety
 
-The UI is read-only. It does not patch Deployments, modify resource requests/limits, or execute recommendations. Do not add mutation controls until authentication, scoped Kubernetes RBAC, approval, audit, canary verification, and rollback are implemented.
+The dashboard is not a Kubernetes writer. Operators can submit proposals; admins can approve or reject them. Approval records intent only. Dynamic tuning is disabled and no deployment patch is performed.
