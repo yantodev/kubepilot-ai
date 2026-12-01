@@ -56,6 +56,10 @@ async def workloads(client: PrometheusClient) -> list[dict]:
     p95_cpu = await client.query(queries.WORKLOAD_CPU_P95)
     p95_memory = await client.query(queries.WORKLOAD_MEMORY_P95)
     age = await client.query(queries.WORKLOAD_METRIC_AGE)
+    cpu_request = await client.query(queries.WORKLOAD_CPU_REQUEST)
+    memory_request = await client.query(queries.WORKLOAD_MEMORY_REQUEST)
+    throttling = await client.query(queries.WORKLOAD_CPU_THROTTLING)
+    oom = await client.query(queries.WORKLOAD_OOM_24H)
     keyed: dict[tuple[str, str], dict] = {}
     sources = (
         (cpu, 1000, "cpu_millicores"),
@@ -63,6 +67,10 @@ async def workloads(client: PrometheusClient) -> list[dict]:
         (p95_cpu, 1000, "cpu_p95_millicores"),
         (p95_memory, 1 / (1024 * 1024), "memory_p95_mib"),
         (age, 1, "metrics_age_seconds"),
+        (cpu_request, 1, "cpu_request_millicores"),
+        (memory_request, 1, "memory_request_mib"),
+        (throttling, 1, "cpu_throttling_ratio"),
+        (oom, 1, "oom_count_24h"),
     )
     for source, multiplier, field in sources:
         for row in _vector(source):
