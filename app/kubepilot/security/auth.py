@@ -24,7 +24,8 @@ def _jwks_client(url: str) -> PyJWKClient:
 
 
 def _roles(payload: dict[str, Any]) -> frozenset[str]:
-    values = payload.get("roles", [])
+    raw_roles = payload.get("roles", [])
+    values = list(raw_roles) if isinstance(raw_roles, (list, tuple, set)) else []
     realm = payload.get("realm_access", {})
     if isinstance(realm, dict):
         values = [*values, *realm.get("roles", [])]
