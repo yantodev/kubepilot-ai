@@ -1,4 +1,6 @@
-"use client";\n\nimport { useAuth } from "./auth-provider";
+"use client";
+
+import { useAuth } from "./auth-provider";
 
 import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, ClipboardCheck, RefreshCw, ShieldAlert, Sparkles } from "lucide-react";
@@ -11,7 +13,8 @@ type Recommendation = {
 const API = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
 
 export default function LiveRecommendations() {
-  const { apiFetch } = useAuth();\n  const [items, setItems] = useState<Recommendation[]>([]);
+  const { apiFetch } = useAuth();
+  const [items, setItems] = useState<Recommendation[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [submitted, setSubmitted] = useState<string[]>([]);
@@ -32,7 +35,7 @@ export default function LiveRecommendations() {
     }
   };
 
-  useEffect(() => { refresh(); }, []);
+  useEffect(() => { refresh(); }, [apiFetch]);
 
   const requestApproval = async (item: Recommendation) => {
     const key = item.namespace + "/" + item.workload;
