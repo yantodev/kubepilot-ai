@@ -23,7 +23,7 @@ Configure `PROMETHEUS_URL` to an internal Prometheus service. The default querie
 - kube-state-metrics series such as `kube_pod_status_phase`, `kube_node_info`, and `kube_node_status_condition`
 - Pod labels `namespace` and `pod` retained by Prometheus relabeling
 
-The current workload unit is **Pod**, not Deployment/StatefulSet. The P95 is calculated over a 24-hour PromQL subquery at a 5-minute resolution. Validate query cost and metric retention on your Prometheus deployment before production use.
+The current workload unit is **Pod**, not Deployment/StatefulSet. The P95 is calculated over a 24-hour PromQL subquery at a 5-minute resolution. Workload recommendations also query current CPU/memory requests, CPU throttling, and OOMKilled-last-termination signals when those kube-state-metrics/cAdvisor series are available. SLO breach detection is not yet connected to a service-specific SLI/SLO source, so do not interpret the recommendation output as SLO-aware until that integration is configured. Validate query cost and metric retention on your Prometheus deployment before production use.
 
 Prometheus queries are read-only. Do not expose Prometheus directly to browsers; only the API should reach it.
 
