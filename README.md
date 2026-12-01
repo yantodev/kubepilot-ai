@@ -40,6 +40,23 @@ pytest -q
 ruff check .
 ```
 
+## Web dashboard (iOS-inspired)
+
+A responsive Next.js dashboard is available in `web/`.
+
+```bash
+cd web
+cp .env.example .env.local
+npm install
+npm run dev
+```
+
+Open http://localhost:3000. The interface includes an overview, resource utilization charts, cluster health, workload search, AI insight preview, and policy guardrails. It uses an Apple-inspired visual language with system typography, translucent navigation, restrained colors, and rounded surfaces.
+
+**Data status:** dashboard values are sample/demo data. The current API does not yet expose all aggregate metrics shown in the UI. Do not use the dashboard as a live operational source until API integration and authentication are implemented. The UI is read-only and cannot change cluster resources.
+
+See [web/README.md](web/README.md) for frontend details.
+
 ## Codex-LB
 `.codex/config.toml` configures the `codex-lb` provider with the Responses API. Export the key; do not commit it:
 
