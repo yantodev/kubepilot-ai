@@ -88,3 +88,27 @@ button,input{font:inherit}button{cursor:pointer}
 .live-empty{display:flex;align-items:center;gap:8px;padding:18px 0;color:#929aaa;font-size:9px}
 @media(max-width:650px){.live-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.live-workloads{grid-template-columns:1fr}.live-foot{gap:8px;flex-direction:column}}
 @media(prefers-color-scheme:dark){:root:not([data-theme]){color-scheme:dark} :root:not([data-theme]) body{background:#10141d;color:#edf1f8}}
+
+.demo-note{font-size:9px;color:#9a7b42;background:#fff8e9;border:1px solid #f1e7ce;border-radius:8px;padding:9px 11px;margin:0 0 12px}
+.recommendations-panel{padding:18px 19px;margin-bottom:15px}
+.recommendations-panel .panel-heading h2{display:flex;align-items:center;gap:7px}
+.recommendations-panel .panel-heading h2 svg{color:#7d9df0}
+.recommendation-list{margin-top:12px}
+.recommendation-item{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:13px 0;border-top:1px solid #f0f2f6}
+.recommendation-main{min-width:0;flex:1}
+.recommendation-title{display:flex;align-items:center;gap:8px}.recommendation-title strong{font-size:10px}.recommendation-title span{font-size:8px;color:#939dad;background:#f4f6f9;padding:3px 6px;border-radius:5px}
+.recommendation-metrics{font-size:8px;color:#8c97a7;margin:6px 0}
+.recommendation-main p{font-size:8px;color:#788496;margin:3px 0;line-height:1.5}
+.recommendation-candidate{min-width:160px;display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+.recommendation-candidate b{font-size:10px;color:#40516c}
+.recommendation-candidate small{font-size:8px;color:#9b8b6b}
+.recommendation-candidate button{display:flex;align-items:center;gap:5px;border:1px solid #dce6fa;background:#f3f7ff;color:#3478f6;border-radius:7px;padding:7px 9px;font-size:8px;font-weight:700;margin-top:3px}
+.recommendation-candidate button:disabled{opacity:.55;cursor:not-allowed}
+.investigation-label{display:flex;align-items:center;gap:5px;color:#bd8737;font-size:9px;font-weight:700}
+:root[data-theme="dark"] .demo-note{background:#3a3020;border-color:#57472c;color:#e5c27e}
+:root[data-theme="dark"] .recommendation-item{border-color:#2a3445}
+:root[data-theme="dark"] .recommendation-title strong,:root[data-theme="dark"] .recommendation-candidate b{color:#e9eef7}
+:root[data-theme="dark"] .recommendation-title span{background:#29364b;color:#b3c3dc}
+:root[data-theme="dark"] .recommendation-main p,:root[data-theme="dark"] .recommendation-metrics{color:#a4afbf}
+:root[data-theme="dark"] .recommendation-candidate button{background:#213451;border-color:#344e78;color:#9dbbff}
+@media(max-width:650px){.recommendation-item{align-items:flex-start;flex-direction:column}.recommendation-candidate{align-items:flex-start;min-width:0}}
