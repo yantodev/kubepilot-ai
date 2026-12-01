@@ -93,7 +93,7 @@ export default function Dashboard() {
 
           {notice && <div className="notice"><Check size={15} />{notice}<button onClick={() => setNotice("")} aria-label="Dismiss"><X size={15} /></button></div>}
 
-          <LiveMonitoring />\n\n          <div className="demo-note">Preview metrics below are sample data. Use Live cluster telemetry above for current Prometheus readings.</div>\n          <div className="metric-grid">
+          <LiveMonitoring />\n          <LiveRecommendations />\n\n          <div className="demo-note">Preview metrics below are sample data. Use Live cluster telemetry above for current Prometheus readings.</div>\n          <div className="metric-grid">
             <Metric icon={<Boxes size={17} />} label="Total workloads" value="48" delta="4.8%" positive detail="vs. previous period" />
             <Metric icon={<Cpu size={17} />} label="CPU utilization" value="56.8%" delta="2.4%" positive detail="cluster average" />
             <Metric icon={<HardDrive size={17} />} label="Memory usage" value="68.2%" delta="3.1%" negative detail="cluster average" />
