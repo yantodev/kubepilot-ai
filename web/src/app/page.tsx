@@ -8,7 +8,12 @@ import {
 } from "lucide-react";
 import {
   Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
-} from "recharts";\nimport ThemeToggle from "./theme-toggle";\nimport LiveMonitoring from "./live-monitoring";\nimport LiveRecommendations from "./live-recommendations";\nimport AuthControls from "./auth-controls";\nimport GovernancePanel from "./governance-panel";
+} from "recharts";
+import ThemeToggle from "./theme-toggle";
+import LiveMonitoring from "./live-monitoring";
+import LiveRecommendations from "./live-recommendations";
+import AuthControls from "./auth-controls";
+import GovernancePanel from "./governance-panel";
 
 type Workload = {
   name: string; namespace: string; cpu: number; memory: number; trend: string;
@@ -93,7 +98,12 @@ export default function Dashboard() {
 
           {notice && <div className="notice"><Check size={15} />{notice}<button onClick={() => setNotice("")} aria-label="Dismiss"><X size={15} /></button></div>}
 
-          <LiveMonitoring />\n          <LiveRecommendations />\n          <GovernancePanel />\n\n          <div className="demo-note">Preview metrics below are sample data. Use Live cluster telemetry above for current Prometheus readings.</div>\n          <div className="metric-grid">
+          <LiveMonitoring />
+          <LiveRecommendations />
+          <GovernancePanel />
+
+          <div className="demo-note">Preview metrics below are sample data. Use Live cluster telemetry above for current Prometheus readings.</div>
+          <div className="metric-grid">
             <Metric icon={<Boxes size={17} />} label="Total workloads" value="48" delta="4.8%" positive detail="vs. previous period" />
             <Metric icon={<Cpu size={17} />} label="CPU utilization" value="56.8%" delta="2.4%" positive detail="cluster average" />
             <Metric icon={<HardDrive size={17} />} label="Memory usage" value="68.2%" delta="3.1%" negative detail="cluster average" />
