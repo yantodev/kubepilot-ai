@@ -1,4 +1,4 @@
-"use client";
+"use client";\n\nimport { useAuth } from "./auth-provider";
 
 import { useEffect, useState } from "react";
 import { Activity, AlertCircle, Boxes, Cpu, HardDrive, RefreshCw, Server } from "lucide-react";
@@ -12,7 +12,7 @@ type Workload = { namespace: string; pod: string; cpu_millicores?: number; memor
 const API = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
 
 export default function LiveMonitoring() {
-  const [overview, setOverview] = useState<Overview | null>(null);
+  const { apiFetch } = useAuth();\n  const [overview, setOverview] = useState<Overview | null>(null);
   const [workloads, setWorkloads] = useState<Workload[]>([]);
   const [error, setError] = useState("");
   const [updated, setUpdated] = useState("");
@@ -22,8 +22,8 @@ export default function LiveMonitoring() {
     const refresh = async () => {
       try {
         const [summaryResponse, workloadsResponse] = await Promise.all([
-          fetch(`${API}/v1/monitoring/overview`, { cache: "no-store" }),
-          fetch(`${API}/v1/monitoring/workloads`, { cache: "no-store" }),
+          apiFetch(`${API}/v1/monitoring/overview`),
+          apiFetch(`${API}/v1/monitoring/workloads`),
         ]);
         if (!summaryResponse.ok || !workloadsResponse.ok) throw new Error("API or Prometheus is unavailable. Check API URL, authentication and Prometheus connection.");
         const [summary, workloadPayload] = await Promise.all([summaryResponse.json(), workloadsResponse.json()]);
