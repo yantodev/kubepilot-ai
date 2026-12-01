@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     auth_issuer: str = ""
     auth_audience: str = ""
     database_url: str = "sqlite:///./kubepilot.db"
-    dynamic_tuning_enabled: bool = False
+    dynamic_tuning_enabled: bool = False\n    cors_origins: str = "http://localhost:3000"
 
 
 @lru_cache
