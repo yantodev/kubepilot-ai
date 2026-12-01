@@ -1,4 +1,4 @@
-"use client";
+"use client";\n\nimport { useAuth } from "./auth-provider";
 
 import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, ClipboardCheck, RefreshCw, ShieldAlert, Sparkles } from "lucide-react";
@@ -11,7 +11,7 @@ type Recommendation = {
 const API = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
 
 export default function LiveRecommendations() {
-  const [items, setItems] = useState<Recommendation[]>([]);
+  const { apiFetch } = useAuth();\n  const [items, setItems] = useState<Recommendation[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [submitted, setSubmitted] = useState<string[]>([]);
@@ -20,7 +20,7 @@ export default function LiveRecommendations() {
   const refresh = async () => {
     setLoading(true);
     try {
-      const response = await fetch(`${API}/v1/recommendations/live`, { cache: "no-store" });
+      const response = await apiFetch(`${API}/v1/recommendations/live`);
       if (!response.ok) throw new Error("Recommendations unavailable. Operator/admin authentication and Prometheus metrics are required.");
       const payload = await response.json();
       setItems(payload.items || []);
@@ -38,7 +38,7 @@ export default function LiveRecommendations() {
     const key = item.namespace + "/" + item.workload;
     setBusy(key);
     try {
-      const response = await fetch(`${API}/v1/governance/change-requests`, {
+      const response = await apiFetch(`${API}/v1/governance/change-requests`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
