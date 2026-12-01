@@ -39,7 +39,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         if (window.location.pathname === "/auth/callback") {
           await instance.signinRedirectCallback();
-          window.history.replaceState({}, "", "/");
+          window.location.replace("/");
+          return;
         }
         const current = await instance.getUser();
         if (mounted) setUser(current && !current.expired ? current : null);
