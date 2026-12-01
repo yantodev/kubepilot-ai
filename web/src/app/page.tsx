@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import {
   Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
-} from "recharts";
+} from "recharts";\nimport ThemeToggle from "./theme-toggle";\nimport LiveMonitoring from "./live-monitoring";\nimport LiveRecommendations from "./live-recommendations";\nimport AuthControls from "./auth-controls";
 
 type Workload = {
   name: string; namespace: string; cpu: number; memory: number; trend: string;
