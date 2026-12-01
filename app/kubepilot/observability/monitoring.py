@@ -23,6 +23,8 @@ def _vector(data: dict) -> list[dict]:
             value = float(item.get("value", [None, 0])[1])
         except (TypeError, ValueError, IndexError):
             continue
+        if not math.isfinite(value):
+            continue
         rows.append({"namespace": metric.get("namespace", "unknown"),
                      "pod": metric.get("pod", "unknown"), "value": value})
     return rows
