@@ -19,6 +19,7 @@ export default function GovernancePanel() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState("");
+  const [isAdmin, setIsAdmin] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -78,7 +79,7 @@ export default function GovernancePanel() {
         {requests.slice(0, 8).map((item) => <div className="governance-request" key={item.id}>
           <div><strong>{item.workload}</strong><small>{item.namespace} · requested by {item.requested_by}</small><span>{item.cpu_request_millicores}m CPU · {item.memory_request_mib} MiB memory</span></div>
           <div className="governance-actions"><span className={`request-status ${item.status}`}>{item.status}</span>
-            {item.status === "pending" && <><button disabled={busy === item.id} onClick={() => decide(item.id, "approve")}>Approve</button><button className="reject" disabled={busy === item.id} onClick={() => decide(item.id, "reject")}>Reject</button></>}
+            {item.status === "pending" && isAdmin && <><button disabled={busy === item.id} onClick={() => decide(item.id, "approve")}>Approve</button><button className="reject" disabled={busy === item.id} onClick={() => decide(item.id, "reject")}>Reject</button></>}
           </div>
         </div>)}
         {!requests.length && !error && <p className="live-empty">No change requests have been submitted.</p>}
