@@ -9,3 +9,5 @@ WORKLOAD_CPU = 'sum by (namespace,pod) (rate(container_cpu_usage_seconds_total{c
 WORKLOAD_MEMORY = 'sum by (namespace,pod) (container_memory_working_set_bytes{container!="",image!=""})'
 WORKLOAD_CPU_P95 = 'quantile_over_time(0.95, (sum by (namespace,pod) (rate(container_cpu_usage_seconds_total{container!="",image!=""}[5m])))[24h:5m])'
 WORKLOAD_MEMORY_P95 = 'quantile_over_time(0.95, (sum by (namespace,pod) (container_memory_working_set_bytes{container!="",image!=""}))[24h:5m])'
+
+WORKLOAD_METRIC_AGE = 'max by (namespace,pod) (time() - timestamp(container_memory_working_set_bytes{container!="",image!=""}))'
