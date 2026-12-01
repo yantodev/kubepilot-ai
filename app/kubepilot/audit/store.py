@@ -1,0 +1,60 @@
+from datetime import datetime, timezone
+from uuid import uuid4
+
+from sqlalchemy import DateTime, Integer, String, Text, create_engine, select
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
+
+from kubepilot.core.config import get_settings
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class ChangeRequest(Base):
+    __tablename__ = "change_requests"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    namespace: Mapped[str] = mapped_column(String(63), nullable=False)
+    workload: Mapped[str] = mapped_column(String(253), nullable=False)
+    proposed_cpu_millicores: Mapped[int] = mapped_column(Integer, nullable=False)
+    proposed_memory_mib: Mapped[int] = mapped_column(Integer, nullable=False)
+    rationale: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="pending", nullable=False)
+    requested_by: Mapped[str] = mapped_column(String(255), nullable=False)
+    decided_by: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    decision_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class AuditEvent(Base):
+    __tablename__ = "audit_events"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    actor: Mapped[str] = mapped_column(String(255), nullable=False)
+    action: Mapped[str] = mapped_column(String(80), nullable=False)
+    resource_type: Mapped[str] = mapped_column(String(80), nullable=False)
+    resource_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    detail: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+_settings = get_settings()
+_engine = create_engine(_settings.database_url, pool_pre_ping=True)
+SessionLocal = sessionmaker(bind=_engine, expire_on_commit=False)
+
+
+def init_store() -> None:
+    Base.metadata.create_all(_engine)
+
+
+def record_event(db, actor: str, action: str, resource_type: str, resource_id: str, detail: str) -> None:
+    db.add(AuditEvent(actor=actor, action=action, resource_type=resource_type, resource_id=resource_id, detail=detail))
+    db.commit()
+
+
+def list_requests(db) -> list[ChangeRequest]:
+    return list(db.scalars(select(ChangeRequest).order_by(ChangeRequest.created_at.desc())).all())
+
+
+def list_events(db) -> list[AuditEvent]:
+    return list(db.scalars(select(AuditEvent).order_by(AuditEvent.created_at.desc()).limit(200)).all())
