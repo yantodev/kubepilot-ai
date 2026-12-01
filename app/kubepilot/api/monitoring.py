@@ -14,7 +14,7 @@ def prometheus() -> PrometheusClient:
 
 
 @router.get("/overview")
-async def get_overview(_user=Depends(require_roles("viewer", "operator", "admin))):
+async def get_overview(_user=Depends(require_roles("viewer", "operator", "admin"))):
     try:
         return await overview(prometheus())
     except Exception as exc:
