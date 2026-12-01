@@ -44,7 +44,7 @@ async def live_recommendations(_user=Depends(require_roles("operator", "admin"))
                                   memory_p95_mib=max(row["memory_p95_mib"], 1),
                                   metrics_age_seconds=int(row.get("metrics_age_seconds", 999999)),
                                   oom_count_24h=int(row.get("oom_count_24h", 0)),
-                                  cpu_throttling_ratio=float(row.get("cpu_throttling_ratio", 0.0)))
+                                  cpu_throttling_ratio=(float(row["cpu_throttling_ratio"]) if "cpu_throttling_ratio" in row else None))
         try:
             candidate = apply_guardrails(recommend_resources(
                 metrics, settings.cpu_safety_factor, settings.memory_safety_factor
