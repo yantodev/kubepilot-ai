@@ -7,7 +7,7 @@ import { AlertTriangle, CheckCircle2, ClipboardCheck, RefreshCw, ShieldAlert, Sp
 
 type Recommendation = {
   namespace: string; workload: string; mode: string;
-  metrics: { cpu_p95_millicores: number; memory_p95_mib: number; metrics_age_seconds: number };
+  metrics: { cpu_p95_millicores: number; memory_p95_mib: number; metrics_age_seconds: number; cpu_request_millicores?: number; memory_request_mib?: number; cpu_throttling_ratio?: number; oom_count_24h?: number };
   recommendation: { cpu_request_millicores: number | null; memory_request_mib: number | null; rationale: string[]; requires_investigation: boolean };
 };
 const API = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
@@ -77,7 +77,7 @@ export default function LiveRecommendations() {
           return <article className="recommendation-item" key={key}>
             <div className="recommendation-main">
               <div className="recommendation-title"><strong>{item.workload}</strong><span>{item.namespace}</span></div>
-              <div className="recommendation-metrics">P95 CPU {item.metrics.cpu_p95_millicores.toFixed(0)}m · P95 memory {item.metrics.memory_p95_mib.toFixed(0)} MiB · metrics age {item.metrics.metrics_age_seconds}s</div>
+              <div className="recommendation-metrics">P95 CPU {item.metrics.cpu_p95_millicores.toFixed(0)}m · P95 memory {item.metrics.memory_p95_mib.toFixed(0)} MiB · current request {item.metrics.cpu_request_millicores?.toFixed(0) ?? "—"}m / {item.metrics.memory_request_mib?.toFixed(0) ?? "—"} MiB · throttling {((item.metrics.cpu_throttling_ratio || 0) * 100).toFixed(1)}% · OOM 24h {item.metrics.oom_count_24h || 0} · age {item.metrics.metrics_age_seconds}s</div>
               {item.recommendation.rationale.map((reason, index) => <p key={index}>{reason}</p>)}
             </div>
             <div className="recommendation-candidate">
