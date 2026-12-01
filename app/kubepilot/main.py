@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from kubepilot.api.auth import router as auth_router
 from kubepilot.api.governance import router as governance_router
 from kubepilot.api.monitoring import router as monitoring_router
 from kubepilot.api.routes import router as recommendations_router
@@ -27,6 +28,7 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["Authorization", "Content-Type"],
 )
+app.include_router(auth_router)
 app.include_router(recommendations_router)
 app.include_router(monitoring_router)
 app.include_router(governance_router)
