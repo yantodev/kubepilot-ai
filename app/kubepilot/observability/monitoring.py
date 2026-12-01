@@ -1,5 +1,3 @@
-from datetime import datetime, timezone
-
 from kubepilot.observability.prometheus import PrometheusClient
 from kubepilot.observability import queries
 
@@ -22,7 +20,8 @@ def _vector(data: dict) -> list[dict]:
             value = float(item.get("value", [None, 0])[1])
         except (TypeError, ValueError, IndexError):
             continue
-        rows.append({"namespace": metric.get("namespace", "unknown"), "pod": metric.get("pod", "unknown"), "value": value})
+        rows.append({"namespace": metric.get("namespace", "unknown"),
+                     "pod": metric.get("pod", "unknown"), "value": value})
     return rows
 
 
@@ -38,6 +37,7 @@ async def overview(client: PrometheusClient) -> dict:
     results = {}
     for key, expression in expressions.items():
         results[key] = _number(await client.query(expression))
+    from datetime import datetime, timezone
     return {
         "observed_at": datetime.now(timezone.utc).isoformat(),
         "source": "prometheus",
@@ -52,10 +52,18 @@ async def overview(client: PrometheusClient) -> dict:
 
 async def workloads(client: PrometheusClient) -> list[dict]:
     cpu, memory = await client.query(queries.WORKLOAD_CPU), await client.query(queries.WORKLOAD_MEMORY)
-    p95_cpu, p95_memory = await client.query(queries.WORKLOAD_CPU_P95), await client.query(queries.WORKLOAD_MEMORY_P95)
+    p95_cpu = await client.query(queries.WORKLOAD_CPU_P95)
+    p95_memory = await client.query(queries.WORKLOAD_MEMORY_P95)
+    age = await client.query(queries.WORKLOAD_METRIC_AGE)
     keyed: dict[tuple[str, str], dict] = {}
-    for source, multiplier, field in ((cpu, 1000, "cpu_millicores"), (memory, 1 / (1024 * 1024), "memory_mib"),
-                                      (p95_cpu, 1000, "cpu_p95_millicores"), (p95_memory, 1 / (1024 * 1024), "memory_p95_mib")):
+    sources = (
+        (cpu, 1000, "cpu_millicores"),
+        (memory, 1 / (1024 * 1024), "memory_mib"),
+        (p95_cpu, 1000, "cpu_p95_millicores"),
+        (p95_memory, 1 / (1024 * 1024), "memory_p95_mib"),
+        (age, 1, "metrics_age_seconds"),
+    )
+    for source, multiplier, field in sources:
         for row in _vector(source):
             key = (row["namespace"], row["pod"])
             keyed.setdefault(key, {"namespace": key[0], "pod": key[1]})[field] = round(row["value"] * multiplier, 2)
