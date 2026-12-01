@@ -112,3 +112,11 @@ button,input{font:inherit}button{cursor:pointer}
 :root[data-theme="dark"] .recommendation-main p,:root[data-theme="dark"] .recommendation-metrics{color:#a4afbf}
 :root[data-theme="dark"] .recommendation-candidate button{background:#213451;border-color:#344e78;color:#9dbbff}
 @media(max-width:650px){.recommendation-item{align-items:flex-start;flex-direction:column}.recommendation-candidate{align-items:flex-start;min-width:0}}
+
+.auth-button{display:inline-flex;align-items:center;gap:6px;border:1px solid #e5eaf2;background:#fff;color:#53647d;border-radius:8px;padding:7px 9px;font-size:9px;font-weight:650}
+.auth-user{display:flex;align-items:center;gap:7px;color:#778398;font-size:9px}
+.auth-local{font-size:8px;color:#8d99aa;white-space:nowrap}
+.auth-callback{min-height:100vh;display:grid;place-items:center;color:var(--ink);font-size:14px}
+:root[data-theme="dark"] .auth-button{background:#202838;border-color:#344055;color:#d5deeb}
+:root[data-theme="dark"] .auth-user{color:#c1ccdb}
+@media(max-width:650px){.auth-user>span{display:none}.auth-button{padding:7px}.auth-local{display:none}}
