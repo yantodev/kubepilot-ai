@@ -12,3 +12,6 @@ build/
 *.egg-info/
 .kube/
 *.log
+
+# Local development runner state
+.run/
