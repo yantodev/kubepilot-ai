@@ -20,13 +20,16 @@ export default function GovernancePanel() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
+  const [roleLabel, setRoleLabel] = useState("Checking role");
 
   const refresh = useCallback(async () => {
     try {
       const meResponse = await apiFetch(`${API}/v1/auth/me`);
       if (meResponse.ok) {
         const me = await meResponse.json();
-        setIsAdmin((me.roles || []).includes("admin"));
+        const roles: string[] = me.roles || [];
+        setIsAdmin(roles.includes("admin"));
+        setRoleLabel(roles.includes("admin") ? "Administrator" : roles.includes("operator") ? "Operator" : "Viewer");
       }
       const response = await apiFetch(`${API}/v1/governance/change-requests`);
       if (!response.ok) throw new Error("Approval queue requires an authenticated viewer, operator or admin session.");
@@ -72,7 +75,7 @@ export default function GovernancePanel() {
     <section className="panel governance-panel">
       <div className="panel-heading">
         <div><h2><ClipboardList size={15}/> Approval & audit center</h2><p>Two-person approval workflow · all decisions are recorded</p></div>
-        <div className="governance-heading-actions"><span className="role-pill">{isAdmin ? "Administrator" : "Viewer / Operator"}</span><button className="select-button" onClick={refresh}><RefreshCw size={13}/> Refresh</button></div>
+        <div className="governance-heading-actions"><span className="role-pill">{roleLabel}</span><button className="select-button" onClick={refresh}><RefreshCw size={13}/> Refresh</button></div>
       </div>
       {error && <div className="live-error"><ShieldX size={14}/>{error}</div>}
       {message && <div className="governance-message"><Check size={14}/>{message}</div>}
