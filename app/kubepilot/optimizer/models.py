@@ -1,0 +1,19 @@
+from pydantic import BaseModel, Field
+
+
+class WorkloadMetrics(BaseModel):
+    namespace: str = Field(min_length=1, max_length=63)
+    workload: str = Field(min_length=1, max_length=253)
+    cpu_p95_millicores: float = Field(gt=0)
+    memory_p95_mib: float = Field(gt=0)
+    metrics_age_seconds: int = Field(ge=0)
+    slo_breach: bool = False
+    oom_count_24h: int = Field(default=0, ge=0)
+    cpu_throttling_ratio: float = Field(default=0.0, ge=0.0, le=1.0)
+
+
+class ResourceRecommendation(BaseModel):
+    cpu_request_millicores: int = Field(gt=0)
+    memory_request_mib: int = Field(gt=0)
+    rationale: list[str]
+    requires_investigation: bool = False
