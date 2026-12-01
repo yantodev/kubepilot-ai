@@ -1,4 +1,6 @@
-"use client";\n\nimport { useAuth } from "./auth-provider";
+"use client";
+
+import { useAuth } from "./auth-provider";
 
 import { useEffect, useState } from "react";
 import { Activity, AlertCircle, Boxes, Cpu, HardDrive, RefreshCw, Server } from "lucide-react";
@@ -12,7 +14,8 @@ type Workload = { namespace: string; pod: string; cpu_millicores?: number; memor
 const API = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
 
 export default function LiveMonitoring() {
-  const { apiFetch } = useAuth();\n  const [overview, setOverview] = useState<Overview | null>(null);
+  const { apiFetch } = useAuth();
+  const [overview, setOverview] = useState<Overview | null>(null);
   const [workloads, setWorkloads] = useState<Workload[]>([]);
   const [error, setError] = useState("");
   const [updated, setUpdated] = useState("");
@@ -39,7 +42,7 @@ export default function LiveMonitoring() {
     refresh();
     const timer = window.setInterval(refresh, 30000);
     return () => { active = false; window.clearInterval(timer); };
-  }, []);
+  }, [apiFetch]);
 
   return (
     <section className="panel live-panel">
