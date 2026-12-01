@@ -102,3 +102,20 @@ npm run dev
 ```
 
 The dashboard shows a live Prometheus telemetry panel and live recommendation panel when the API, Prometheus and authentication are configured. Other legacy overview cards and the utilization chart are explicitly sample/preview data for now.
+
+
+## Kubernetes deployment configuration
+
+The API Deployment consumes `kubepilot-api-config` and `kubepilot-api-secret`. Update the issuer, audience, frontend origin, and Prometheus service DNS in `deploy/kubernetes/configmap.yaml`. Create the database secret through your secret manager (do not commit real credentials):
+
+```bash
+kubectl apply -f deploy/kubernetes/namespace.yaml
+kubectl -n kubepilot create secret generic kubepilot-api-secret \
+  --from-literal=DATABASE_URL='postgresql+psycopg://kubepilot:REPLACE_ME@postgres.monitoring.svc:5432/kubepilot'
+kubectl apply -f deploy/kubernetes/configmap.yaml
+kubectl apply -f deploy/kubernetes/deployment.yaml
+```
+
+The committed `secret.example.yaml` is a placeholder template only. Do not apply it unchanged or store production credentials in Git.
+
+Build the frontend with the `NEXT_PUBLIC_*` OIDC and API variables set at build time. Register the resulting callback URL with the identity provider. Keep API and identity endpoints HTTPS in production.
