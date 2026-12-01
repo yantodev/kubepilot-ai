@@ -1,3 +1,4 @@
+import math
 from datetime import datetime, timezone
 
 from kubepilot.observability import queries
