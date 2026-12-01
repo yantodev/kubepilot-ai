@@ -13,7 +13,7 @@ class WorkloadMetrics(BaseModel):
 
 
 class ResourceRecommendation(BaseModel):
-    cpu_request_millicores: int = Field(gt=0)
-    memory_request_mib: int = Field(gt=0)
+    cpu_request_millicores: int | None = Field(default=None, gt=0)
+    memory_request_mib: int | None = Field(default=None, gt=0)
     rationale: list[str]
     requires_investigation: bool = False
