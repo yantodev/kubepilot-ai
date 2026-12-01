@@ -7,7 +7,12 @@ Observability-first Kubernetes workload optimization. This bootstrap is **recomm
 - Typed workload metrics input
 - Deterministic P95-based CPU/memory recommendation
 - Guardrails and fail-closed handling for stale metrics, SLO breaches, and OOM events
-- Read-only Prometheus HTTP client and live cluster telemetry API\n- OIDC Authorization Code + PKCE frontend and JWT/JWKS verification\n- Server-side viewer/operator/admin role enforcement\n- P95-based live recommendations and database-backed approval/audit workflow\n- System-aware Light/Dark appearance with manual override\n- Dynamic tuning deliberately disabled; no Kubernetes write adapter
+- Read-only Prometheus HTTP client and live cluster telemetry API
+- OIDC Authorization Code + PKCE frontend and JWT/JWKS verification
+- Server-side viewer/operator/admin role enforcement
+- P95-based live recommendations and database-backed approval/audit workflow
+- System-aware Light/Dark appearance with manual override
+- Dynamic tuning deliberately disabled; no Kubernetes write adapter
 - Codex-LB configuration for Codex CLI
 - Tests, Dockerfile, Kubernetes starter manifests, and CI
 
