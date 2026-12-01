@@ -23,6 +23,11 @@ export default function GovernancePanel() {
 
   const refresh = useCallback(async () => {
     try {
+      const meResponse = await apiFetch(`${API}/v1/auth/me`);
+      if (meResponse.ok) {
+        const me = await meResponse.json();
+        setIsAdmin((me.roles || []).includes("admin"));
+      }
       const response = await apiFetch(`${API}/v1/governance/change-requests`);
       if (!response.ok) throw new Error("Approval queue requires an authenticated viewer, operator or admin session.");
       const data = await response.json();
