@@ -1,0 +1,11 @@
+# Codex CLI provider profile. Confirm model ID and endpoint with your gateway.
+model = "gpt-5.6-luna"
+model_provider = "codex-lb"
+model_reasoning_effort = "high"
+
+[model_providers.codex-lb]
+name = "Codex LB"
+base_url = "https://bvk-dev-codex-lb.peentar.dev/backend-api/codex"
+wire_api = "responses"
+env_key = "CODEX_LB_API_KEY"
+requires_openai_auth = false
