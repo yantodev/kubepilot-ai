@@ -1,5 +1,7 @@
-from kubepilot.observability.prometheus import PrometheusClient
+from datetime import datetime, timezone
+
 from kubepilot.observability import queries
+from kubepilot.observability.prometheus import PrometheusClient
 
 
 def _number(data: dict, default: float = 0.0) -> float:
@@ -37,7 +39,6 @@ async def overview(client: PrometheusClient) -> dict:
     results = {}
     for key, expression in expressions.items():
         results[key] = _number(await client.query(expression))
-    from datetime import datetime, timezone
     return {
         "observed_at": datetime.now(timezone.utc).isoformat(),
         "source": "prometheus",
