@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kubepilot-api-config
+  namespace: kubepilot
+data:
+  APP_ENV: "production"
+  PROMETHEUS_URL: "http://prometheus-operated.monitoring.svc:9090"
+  PROMETHEUS_TIMEOUT_SECONDS: "10"
+  METRICS_MAX_AGE_SECONDS: "120"
+  AUTH_ENABLED: "true"
+  AUTH_JWKS_URL: "https://identity.example.com/realms/platform/protocol/openid-connect/certs"
+  AUTH_ISSUER: "https://identity.example.com/realms/platform"
+  AUTH_AUDIENCE: "kubepilot-api"
+  CORS_ORIGINS: "https://kubepilot.example.com"
+  DYNAMIC_TUNING_ENABLED: "false"
