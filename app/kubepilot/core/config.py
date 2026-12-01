@@ -1,0 +1,26 @@
+from functools import lru_cache
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    app_name: str = "KubePilot AI"
+    app_env: str = "development"
+    log_level: str = "INFO"
+    prometheus_url: str = "http://localhost:9090"
+    prometheus_timeout_seconds: float = 10.0
+    metrics_max_age_seconds: int = 120
+    cpu_safety_factor: float = Field(default=1.30, ge=1.0, le=3.0)
+    memory_safety_factor: float = Field(default=1.20, ge=1.0, le=3.0)
+    min_cpu_request_millicores: int = Field(default=50, ge=1)
+    max_cpu_request_millicores: int = Field(default=8000, ge=1)
+    min_memory_request_mib: int = Field(default=64, ge=1)
+    max_memory_request_mib: int = Field(default=32768, ge=1)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
