@@ -9,7 +9,7 @@ class WorkloadMetrics(BaseModel):
     metrics_age_seconds: int = Field(ge=0)
     slo_breach: bool = False
     oom_count_24h: int = Field(default=0, ge=0)
-    cpu_throttling_ratio: float = Field(default=0.0, ge=0.0, le=1.0)
+    cpu_throttling_ratio: float | None = Field(default=None, ge=0.0, le=1.0)
 
 
 class ResourceRecommendation(BaseModel):
