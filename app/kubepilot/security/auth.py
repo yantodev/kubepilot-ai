@@ -23,15 +23,29 @@ def _jwks_client(url: str) -> PyJWKClient:
     return PyJWKClient(url, cache_keys=True, lifespan=3600)
 
 
-def _roles(payload: dict[str, Any]) -> frozenset[str]:
-    raw_roles = payload.get("roles", [])
-    values = list(raw_roles) if isinstance(raw_roles, (list, tuple, set)) else []
+def _string_roles(value: Any) -> set[str]:
+    if not isinstance(value, (list, tuple, set)):
+        return set()
+    return {role.lower() for role in value if isinstance(role, str) and role}
+
+
+def _roles(payload: dict[str, Any], role_client_id: str = "") -> frozenset[str]:
+    values = _string_roles(payload.get("roles"))
     realm = payload.get("realm_access", {})
     if isinstance(realm, dict):
-        values = [*values, *realm.get("roles", [])]
-    if isinstance(payload.get("groups"), list):
-        values = [*values, *payload["groups"]]
-    return frozenset(str(value).lower() for value in values)
+        values.update(_string_roles(realm.get("roles")))
+    values.update(_string_roles(payload.get("groups")))
+
+    # Keycloak client roles are nested under resource_access. Only read the
+    # explicitly configured client to prevent roles from unrelated clients
+    # granting KubePilot access.
+    if role_client_id:
+        resource_access = payload.get("resource_access", {})
+        if isinstance(resource_access, dict):
+            client = resource_access.get(role_client_id, {})
+            if isinstance(client, dict):
+                values.update(_string_roles(client.get("roles")))
+    return frozenset(values)
 
 
 async def current_principal(
@@ -56,7 +70,7 @@ async def current_principal(
         )
     except Exception as exc:
         raise HTTPException(status_code=401, detail="Invalid or expired access token") from exc
-    return Principal(subject=str(payload["sub"]), roles=_roles(payload))
+    return Principal(subject=str(payload["sub"]), roles=_roles(payload, settings.auth_role_client_id))
 
 
 def require_roles(*allowed: str):

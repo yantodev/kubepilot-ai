@@ -25,9 +25,11 @@ spec:
           ports:
             - name: http
               containerPort: 8000
-          env:
-            - name: PROMETHEUS_URL
-              value: http://prometheus-operated.monitoring.svc:9090
+          envFrom:
+            - configMapRef:
+                name: kubepilot-api-config
+            - secretRef:
+                name: kubepilot-api-secret
           readinessProbe:
             httpGet: {path: /health, port: http}
           livenessProbe:

@@ -12,5 +12,6 @@ data:
   AUTH_JWKS_URL: "https://identity.example.com/realms/platform/protocol/openid-connect/certs"
   AUTH_ISSUER: "https://identity.example.com/realms/platform"
   AUTH_AUDIENCE: "kubepilot-api"
+  AUTH_ROLE_CLIENT_ID: "kubepilot-api"
   CORS_ORIGINS: "https://kubepilot.example.com"
   DYNAMIC_TUNING_ENABLED: "false"

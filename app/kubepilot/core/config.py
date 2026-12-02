@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     auth_jwks_url: str = ""
     auth_issuer: str = ""
     auth_audience: str = ""
+    auth_role_client_id: str = ""
     database_url: str = "sqlite:///./kubepilot.db"
     dynamic_tuning_enabled: bool = False
     cors_origins: str = "http://localhost:3000"

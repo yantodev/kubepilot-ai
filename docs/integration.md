@@ -29,11 +29,17 @@ Prometheus queries are read-only. Do not expose Prometheus directly to browsers;
 
 ## OIDC and RBAC
 
-The frontend uses `oidc-client-ts` with Authorization Code + PKCE. Configure a public OIDC client:
-1. Enable Authorization Code flow and PKCE S256.
-2. Add the exact dashboard callback URL, for example `https://kubepilot.example.com/auth/callback`.
-3. Configure an audience mapper so access tokens include the API audience.
-4. Include one or more roles in `roles`, `realm_access.roles`, or `groups` claims.
+The frontend uses `oidc-client-ts` with Authorization Code + PKCE. Keycloak can be configured as follows:
+
+1. Create a realm, for example `platform`.
+2. Create a public client `kubepilot-web` with standard flow enabled, implicit flow disabled, and PKCE method `S256`.
+3. Register the exact redirect URI `https://kubepilot.example.com/auth/callback` and the post-logout origin.
+4. Create the API audience/client `kubepilot-api` and add it to the access token with an Audience mapper on `kubepilot-web`.
+5. Create `viewer`, `operator`, and `admin` roles. They may be realm roles or client roles on `kubepilot-api`.
+
+The backend accepts realm roles from `realm_access.roles` and, when `AUTH_ROLE_CLIENT_ID` is set, client roles only from `resource_access[AUTH_ROLE_CLIENT_ID].roles`. It never aggregates roles from unrelated Keycloak clients.
+
+The Keycloak documentation covers [OIDC endpoints](https://www.keycloak.org/securing-apps/oidc-layers), [client redirect URI and PKCE settings](https://www.keycloak.org/docs/latest/server_admin/index.html#_oidc_clients), and [audience limiting](https://www.keycloak.org/docs/latest/server_admin/index.html#limit-token-audience).
 
 Frontend variables in `web/.env.local`:
 ```dotenv
@@ -51,6 +57,7 @@ AUTH_ENABLED=true
 AUTH_JWKS_URL=https://identity.example.com/realms/platform/protocol/openid-connect/certs
 AUTH_ISSUER=https://identity.example.com/realms/platform
 AUTH_AUDIENCE=kubepilot-api
+AUTH_ROLE_CLIENT_ID=kubepilot-api
 CORS_ORIGINS=https://kubepilot.example.com
 DATABASE_URL=postgresql+psycopg://kubepilot:CHANGE_ME@postgres:5432/kubepilot
 DYNAMIC_TUNING_ENABLED=false
@@ -106,7 +113,7 @@ The dashboard shows a live Prometheus telemetry panel and live recommendation pa
 
 ## Kubernetes deployment configuration
 
-The API Deployment consumes `kubepilot-api-config` and `kubepilot-api-secret`. Update the issuer, audience, frontend origin, and Prometheus service DNS in `deploy/kubernetes/configmap.yaml`. Create the database secret through your secret manager (do not commit real credentials):
+The API Deployment consumes `kubepilot-api-config` and `kubepilot-api-secret` through `envFrom`. Update the Keycloak issuer, JWKS URL, audience, role client ID, frontend origin, and Prometheus service DNS in `deploy/kubernetes/configmap.yaml`. Create the database secret through your secret manager (do not commit real credentials):
 
 ```bash
 kubectl apply -f deploy/kubernetes/namespace.yaml
