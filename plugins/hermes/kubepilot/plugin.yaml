@@ -1,0 +1,38 @@
+name: kubepilot
+version: 0.1.0
+manifest_version: 2
+api_version: 1
+description: Read-only KubePilot API monitoring and deterministic resource recommendations
+author: YantoDev
+license: Apache-2.0
+homepage: https://github.com/yantodev/kubepilot-ai
+tags: [kubernetes, observability, recommendations]
+provides_tools:
+  - kubepilot_health
+  - kubepilot_overview
+  - kubepilot_workloads
+  - kubepilot_recommendations
+provides_hooks: []
+python_dependencies:
+  - "httpx>=0.27,<1.0"
+config_schema:
+  api_url:
+    type: str
+    default: ""
+    description: Explicit KubePilot API URL; HTTPS remotely, HTTP loopback development only
+  timeout_seconds:
+    type: float
+    default: 10.0
+    description: Request deadline in seconds (0.1 through 60)
+  max_items:
+    type: int
+    default: 50
+    description: Maximum items returned (1 through 200)
+  allow_unauthenticated_local:
+    type: bool
+    default: false
+    description: Explicit opt-in to development bypass on loopback endpoints only
+  api_token:
+    type: secret
+    env: KUBEPILOT_API_TOKEN
+    description: KubePilot API bearer token; shared profile identity, not per-chat delegated OIDC

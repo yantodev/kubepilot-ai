@@ -72,6 +72,12 @@ Open http://localhost:3000. The interface includes an overview, resource utiliza
 
 See [web/README.md](web/README.md) for frontend details and [docs/integration.md](docs/integration.md) for Prometheus, OIDC, RBAC, database, approval, audit, and safety configuration.
 
+## Hermes Agent connector
+
+A native, read-only API connector is available in `plugins/hermes/kubepilot/`. It exposes health, monitoring overview, Pod workloads and deterministic recommendations from a **separately running KubePilot API**; it does not start services or write to Kubernetes.
+
+See [Hermes plugin installation and security](docs/hermes-plugin.md) for the explicit local installer, isolated verification, profile-scoped settings/secrets, shared-token authorization, and separately approved enablement. Local installation does not enable the plugin or restart Hermes. The remote subdirectory install command is documented for **after publication**, not for unpushed changes.
+
 ## Codex-LB
 `.codex/config.toml` configures the `codex-lb` provider with the Responses API. Export the key; do not commit it:
 
