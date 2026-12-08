@@ -9,7 +9,7 @@ data:
   PROMETHEUS_TIMEOUT_SECONDS: "10"
   METRICS_MAX_AGE_SECONDS: "120"
   AUTH_ENABLED: "true"
-  AUTH_JWKS_URL: "https://keycloak.yantodev.my.id/realms/platform/protocol/openid-connect/certs"
+  AUTH_JWKS_URL: "http://keycloak.keycloak.svc.cluster.local/realms/platform/protocol/openid-connect/certs"
   AUTH_ISSUER: "https://keycloak.yantodev.my.id/realms/platform"
   AUTH_AUDIENCE: "kubepilot-api"
   AUTH_ROLE_CLIENT_ID: "kubepilot-api"
