@@ -66,15 +66,24 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. The interface includes an overview, resource utilization charts, cluster health, workload search, AI insight preview, and policy guardrails. It uses an Apple-inspired visual language with system typography, translucent navigation, restrained colors, and rounded surfaces.
+Open http://localhost:3000. The interface includes a live overview snapshot, current cluster health, workload search, AI recommendations, and policy guardrails. It uses an Apple-inspired visual language with system typography, translucent navigation, restrained colors, and rounded surfaces.
 
-**Data status:** dashboard values are sample/demo data. The current API does not yet expose all aggregate metrics shown in the UI. Do not use the dashboard as a live operational source until API integration and authentication are implemented. The UI is read-only and cannot change cluster resources.
+**Data status:** Overview and Workloads use the current read-only Prometheus snapshot when the API returns valid telemetry. Historical utilization, SLO compliance, alert counts, and optimization scores are intentionally not shown because the current API does not expose those series. Recommendations and approval/audit panels use their own live API endpoints when configured; the UI cannot change cluster resources.
 
 See [web/README.md](web/README.md) for frontend details and [docs/integration.md](docs/integration.md) for Prometheus, OIDC, RBAC, database, approval, audit, and safety configuration.
+
+For a laptop dashboard connected to a local k3s server, use the standalone
+[`scripts/install-k3s-monitoring.sh`](scripts/install-k3s-monitoring.sh) installer.
+It checks Kubernetes/Helm compatibility, installs Helm when missing, and provisions
+Prometheus with kube-state-metrics and cAdvisor scraping. Start with
+`sudo bash scripts/install-k3s-monitoring.sh --dry-run` on the server.
+See [the k3s monitoring guide](docs/k3s-monitoring.md) for prerequisites and the SSH tunnel.
 
 ## Hermes Agent connector
 
 A native, read-only API connector is available in `plugins/hermes/kubepilot/`. It exposes health, monitoring overview, Pod workloads and deterministic recommendations from a **separately running KubePilot API**; it does not start services or write to Kubernetes.
+
+The plugin also ships a Hermes Dashboard page. After the plugin is installed and enabled, rescan the Dashboard plugin registry; **KubePilot** appears in the Hermes sidebar under **Plugins**. The page is read-only and shows live Prometheus-backed node, Pod and workload telemetry.
 
 See [Hermes plugin installation and security](docs/hermes-plugin.md) for the explicit local installer, isolated verification, profile-scoped settings/secrets, shared-token authorization, and separately approved enablement. Local installation does not enable the plugin or restart Hermes. The remote subdirectory install command is documented for **after publication**, not for unpushed changes.
 

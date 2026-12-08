@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-CONNECTOR_FILES = (
+PLUGIN_FILES = (
     "plugin.yaml",
     "__init__.py",
     "client.py",
@@ -18,7 +18,13 @@ CONNECTOR_FILES = (
     "schemas.py",
     "tools.py",
     "skills/kubepilot/SKILL.md",
+    "dashboard/manifest.json",
+    "dashboard/dist/index.js",
+    "dashboard/dist/style.css",
+    "dashboard/plugin_api.py",
 )
+# Kept as a compatibility alias for callers that inspected the old inventory.
+CONNECTOR_FILES = PLUGIN_FILES
 DEFAULT_SOURCE = Path(__file__).absolute().parents[1] / "plugins" / "hermes" / "kubepilot"
 
 
@@ -54,7 +60,7 @@ def validate_source(source: Path) -> Path:
     root = checked_path(source)
     if not root.is_dir():
         raise InstallError("invalid_source", "Connector source must be a complete directory.")
-    for name in CONNECTOR_FILES:
+    for name in PLUGIN_FILES:
         path = checked_path(root / name)
         try:
             info = path.stat(follow_symlinks=False)
@@ -62,6 +68,20 @@ def validate_source(source: Path) -> Path:
             raise InstallError("invalid_source", f"Missing connector file: {name}.") from exc
         if not stat.S_ISREG(info.st_mode) or info.st_size == 0:
             raise InstallError("invalid_source", f"Expected a nonempty regular connector file: {name}.")
+    try:
+        manifest = json.loads((root / "dashboard/manifest.json").read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise InstallError("invalid_source", "Dashboard manifest must be valid JSON.") from exc
+    if (
+        not isinstance(manifest, dict)
+        or manifest.get("name") != "kubepilot"
+        or manifest.get("entry") != "dist/index.js"
+        or manifest.get("css") != "dist/style.css"
+        or manifest.get("api") != "plugin_api.py"
+        or not isinstance(manifest.get("tab"), dict)
+        or bool(manifest["tab"].get("hidden"))
+    ):
+        raise InstallError("invalid_source", "Dashboard manifest does not match the KubePilot sidebar contract.")
     return root
 
 
@@ -90,7 +110,7 @@ def install_plugin(*, source: Path = DEFAULT_SOURCE, hermes_home: Path | None = 
         plugins.mkdir(parents=True, exist_ok=True)
         checked_path(plugins)
         staging = Path(tempfile.mkdtemp(prefix=".kubepilot-install-", dir=home))
-        for name in CONNECTOR_FILES:
+        for name in PLUGIN_FILES:
             original = checked_path(root / name)
             target = staging / name
             target.parent.mkdir(parents=True, exist_ok=True)

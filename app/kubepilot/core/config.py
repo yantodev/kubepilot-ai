@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     auth_role_client_id: str = ""
     database_url: str = "sqlite:///./kubepilot.db"
     dynamic_tuning_enabled: bool = False
-    cors_origins: str = "http://localhost:3000"
+    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
 
 
 @lru_cache

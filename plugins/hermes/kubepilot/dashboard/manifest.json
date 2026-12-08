@@ -1,0 +1,14 @@
+{
+  "name": "kubepilot",
+  "label": "KubePilot",
+  "description": "Read-only K3s telemetry and workload visibility",
+  "icon": "Activity",
+  "version": "0.1.0",
+  "tab": {
+    "path": "/kubepilot",
+    "position": "end"
+  },
+  "entry": "dist/index.js",
+  "css": "dist/style.css",
+  "api": "plugin_api.py"
+}

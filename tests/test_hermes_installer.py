@@ -19,6 +19,10 @@ FILES = (
     "schemas.py",
     "tools.py",
     "skills/kubepilot/SKILL.md",
+    "dashboard/manifest.json",
+    "dashboard/dist/index.js",
+    "dashboard/dist/style.css",
+    "dashboard/plugin_api.py",
 )
 
 
@@ -30,6 +34,14 @@ def source(tmp_path: Path) -> Path:
         target.parent.mkdir(parents=True, exist_ok=True)
         if name == "plugin.yaml":
             text = 'name: kubepilot\nversion: "0.1.0"\ndescription: Fixture connector\n'
+        elif name == "dashboard/manifest.json":
+            text = json.dumps({
+                "name": "kubepilot",
+                "tab": {"path": "/kubepilot", "position": "end"},
+                "entry": "dist/index.js",
+                "css": "dist/style.css",
+                "api": "plugin_api.py",
+            })
         elif name.endswith(".py"):
             text = 'raise AssertionError("installer must never import connector code")\n'
         else:

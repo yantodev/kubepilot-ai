@@ -93,6 +93,41 @@ hermes config set plugins.entries.kubepilot.settings.allow_unauthenticated_local
 
 These are examples, not a deployed endpoint or commands executed by the installer. `api_url` must be explicitly chosen by an operator; no remote target is supplied automatically. Do not include credentials, a query string or a fragment in it. Timeouts and item limits must be positive and within the plugin's validated bounds.
 
+## Hermes Dashboard page
+
+The plugin includes a Dashboard UI under `dashboard/`. Hermes requires the
+page registration bundle to be JavaScript, so the bundle is intentionally thin
+and uses the host's `__HERMES_PLUGIN_SDK__`. Its telemetry adapter is Python in
+`dashboard/plugin_api.py`; it only performs GET requests to KubePilot and
+rejects missing, stale, malformed or contradictory Prometheus data.
+
+After an explicitly approved installation and enablement, refresh the
+Dashboard plugin registry:
+
+```bash
+curl http://127.0.0.1:9119/api/dashboard/plugins/rescan
+```
+
+The `KubePilot` tab is visible in the Hermes sidebar's **Plugins** group. It is
+not a navbar replacement or a Kubernetes control surface. The backend route is
+mounted at `/api/plugins/kubepilot/`; restart the Hermes Dashboard when its
+version does not support hot-mounting newly discovered Python plugin routes.
+
+For a local KubePilot API, the dashboard defaults to
+`http://127.0.0.1:8000`. For another host, set the non-secret URL in the
+Hermes profile settings or environment:
+
+```bash
+hermes config set plugins.entries.kubepilot.settings.api_url https://kubepilot.example.com
+```
+
+The dashboard adapter also accepts `KUBEPILOT_API_URL`,
+`KUBEPILOT_DASHBOARD_TIMEOUT_SECONDS` and
+`KUBEPILOT_DASHBOARD_MAX_AGE_SECONDS`. Keep `KUBEPILOT_API_TOKEN` in the
+profile's secret/environment route; never put it in the plugin directory or
+the dashboard URL. Remote APIs require HTTPS and a bearer token. Loopback HTTP
+is only a development path.
+
 The deadline includes connect/TLS, response headers/body and validation. System DNS cannot be interrupted at the OS resolver; up to four credential-free daemon DNS lookups may finish after a timeout, but cancelled requests cannot resume HTTP or send credentials afterward. Further lookups fail closed while those slots remain busy. The connector does not leave request coroutines running after a timeout.
 
 Remote services require **HTTPS with certificate verification** and a bearer token. There is no insecure-TLS switch, redirect following or ambient proxy inheritance. Plain HTTP is accepted only for literal loopback/localhost development targets. A token is still required unless `allow_unauthenticated_local` is explicitly true for a loopback target. That opt-in is only for a backend already configured with `AUTH_ENABLED=false` and a non-production `APP_ENV`; it does not disable remote API authentication or grant server roles.
