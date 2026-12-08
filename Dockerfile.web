@@ -1,0 +1,29 @@
+FROM node:22-alpine AS deps
+WORKDIR /app
+COPY web/package.json ./web/
+RUN npm --prefix web install
+
+FROM node:22-alpine AS builder
+WORKDIR /app
+COPY --from=deps /app/web/node_modules ./web/node_modules
+COPY web ./web
+ARG NEXT_PUBLIC_OIDC_AUTHORITY
+ARG NEXT_PUBLIC_OIDC_CLIENT_ID
+ARG NEXT_PUBLIC_OIDC_REDIRECT_URI
+ARG NEXT_PUBLIC_OIDC_SCOPE
+ENV NEXT_PUBLIC_OIDC_AUTHORITY=$NEXT_PUBLIC_OIDC_AUTHORITY
+ENV NEXT_PUBLIC_OIDC_CLIENT_ID=$NEXT_PUBLIC_OIDC_CLIENT_ID
+ENV NEXT_PUBLIC_OIDC_REDIRECT_URI=$NEXT_PUBLIC_OIDC_REDIRECT_URI
+ENV NEXT_PUBLIC_OIDC_SCOPE=$NEXT_PUBLIC_OIDC_SCOPE
+RUN npm --prefix web run build
+
+FROM node:22-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+ENV PORT=3000
+ENV HOSTNAME=0.0.0.0
+COPY --from=builder /app/web/.next/standalone ./web
+COPY --from=builder /app/web/.next/static ./web/.next/static
+EXPOSE 3000
+USER node
+CMD ["node", "web/server.js"]

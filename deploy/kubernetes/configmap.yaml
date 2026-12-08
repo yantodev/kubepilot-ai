@@ -5,13 +5,14 @@ metadata:
   namespace: kubepilot
 data:
   APP_ENV: "production"
-  PROMETHEUS_URL: "http://prometheus-operated.monitoring.svc:9090"
+  PROMETHEUS_URL: "http://prometheus.monitoring.svc.cluster.local:9090"
   PROMETHEUS_TIMEOUT_SECONDS: "10"
   METRICS_MAX_AGE_SECONDS: "120"
   AUTH_ENABLED: "true"
-  AUTH_JWKS_URL: "https://identity.example.com/realms/platform/protocol/openid-connect/certs"
-  AUTH_ISSUER: "https://identity.example.com/realms/platform"
+  AUTH_JWKS_URL: "https://keycloak.yantodev.my.id/realms/platform/protocol/openid-connect/certs"
+  AUTH_ISSUER: "https://keycloak.yantodev.my.id/realms/platform"
   AUTH_AUDIENCE: "kubepilot-api"
   AUTH_ROLE_CLIENT_ID: "kubepilot-api"
-  CORS_ORIGINS: "https://kubepilot.example.com"
+  CORS_ORIGINS: "https://kubepilot.yantodev.my.id"
+  DATABASE_URL: "sqlite:////data/kubepilot.db"
   DYNAMIC_TUNING_ENABLED: "false"

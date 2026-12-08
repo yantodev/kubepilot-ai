@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Check, ClipboardList, History, RefreshCw, ShieldX } from "lucide-react";
 import { useAuth } from "./auth-provider";
 
-const API = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
+const API = "/api";
 type RequestItem = {
   id: string; namespace: string; workload: string; cpu_request_millicores: number;
   memory_request_mib: number; status: string; requested_by: string; rationale: string;

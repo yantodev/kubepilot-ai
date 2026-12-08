@@ -37,7 +37,7 @@ export type MonitoringData = {
   refresh: () => Promise<void>;
 };
 
-const API = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
+const API = "/api";
 
 function isFiniteNonNegative(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;

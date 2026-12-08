@@ -1,57 +1,180 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: kubepilot-data
+  namespace: kubepilot
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 2Gi
+  storageClassName: local-path
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: kubepilot-api
   namespace: kubepilot
+  labels:
+    app.kubernetes.io/name: kubepilot-api
+    app.kubernetes.io/part-of: kubepilot-ai
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
-      app: kubepilot-api
+      app.kubernetes.io/name: kubepilot-api
   template:
     metadata:
       labels:
-        app: kubepilot-api
+        app.kubernetes.io/name: kubepilot-api
+        app.kubernetes.io/part-of: kubepilot-ai
     spec:
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
         seccompProfile:
           type: RuntimeDefault
       containers:
         - name: api
-          image: ghcr.io/yantodev/kubepilot-ai:0.2.0
+          image: ghcr.io/yantodev/kubepilot-ai-api:main
+          imagePullPolicy: Always
           ports:
             - name: http
               containerPort: 8000
           envFrom:
             - configMapRef:
                 name: kubepilot-api-config
-            - secretRef:
-                name: kubepilot-api-secret
           readinessProbe:
-            httpGet: {path: /health, port: http}
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
           livenessProbe:
-            httpGet: {path: /health, port: http}
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
           resources:
-            requests: {cpu: 100m, memory: 128Mi}
-            limits: {cpu: 500m, memory: 256Mi}
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: kubepilot-data
+        - name: tmp
+          emptyDir: {}
 ---
 apiVersion: v1
 kind: Service
 metadata:
   name: kubepilot-api
   namespace: kubepilot
+  labels:
+    app.kubernetes.io/name: kubepilot-api
+    app.kubernetes.io/part-of: kubepilot-ai
 spec:
   selector:
-    app: kubepilot-api
+    app.kubernetes.io/name: kubepilot-api
   ports:
     - name: http
       port: 8000
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kubepilot-web
+  namespace: kubepilot
+  labels:
+    app.kubernetes.io/name: kubepilot-web
+    app.kubernetes.io/part-of: kubepilot-ai
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kubepilot-web
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: kubepilot-web
+        app.kubernetes.io/part-of: kubepilot-ai
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: web
+          image: ghcr.io/yantodev/kubepilot-ai-web:main
+          imagePullPolicy: Always
+          env:
+            - name: KUBEPILOT_INTERNAL_API_URL
+              value: http://kubepilot-api:8000
+          ports:
+            - name: http
+              containerPort: 3000
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kubepilot-web
+  namespace: kubepilot
+  labels:
+    app.kubernetes.io/name: kubepilot-web
+    app.kubernetes.io/part-of: kubepilot-ai
+spec:
+  selector:
+    app.kubernetes.io/name: kubepilot-web
+  ports:
+    - name: http
+      port: 3000
       targetPort: http
