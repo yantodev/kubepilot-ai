@@ -173,9 +173,9 @@ button:disabled{cursor:not-allowed}
 .panel{background:var(--surface);border-color:var(--line);box-shadow:var(--shadow-panel)}
 .cluster-switch,.date-button,.select-button,.filter-button,.search-box,.auth-button,.theme-toggle{background:var(--surface-raised);border-color:var(--line);color:var(--text-body);box-shadow:none}
 .cluster-switch:hover,.date-button:hover,.select-button:hover,.filter-button:hover,.auth-button:hover,.theme-toggle:hover{border-color:color-mix(in srgb,var(--accent-strong) 42%,var(--line));background:var(--surface-hover);color:var(--text-strong)}
-.nav-item{color:var(--text-body)}
+.nav-item{color:var(--text-body);border:1px solid transparent}
 .nav-item:hover,.profile-row:hover,.icon-button:hover,.profile-popover>button:hover{background:var(--surface-hover);color:var(--text-strong)}
-.nav-item.active{background:var(--accent-soft);color:var(--accent-strong);box-shadow:inset 3px 0 0 var(--accent-strong)}
+.nav-item.active{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent-strong) 24%,var(--line));color:var(--accent-strong)}
 .nav-item em{background:var(--accent-soft);color:var(--accent-strong)}
 .cluster-icon,.tip-icon,.metric-icon,.workload-icon,.settings-row-icon{background:var(--surface-accent);color:var(--accent-strong)}
 .sidebar-tip{background:var(--surface-accent);border-color:color-mix(in srgb,var(--accent-strong) 14%,var(--line));box-shadow:none}
