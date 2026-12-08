@@ -1,56 +1,23 @@
 "use client";
 
-import { useAuth } from "./auth-provider";
-
-import { useEffect, useState } from "react";
 import { Activity, AlertCircle, Boxes, Cpu, HardDrive, RefreshCw, Server } from "lucide-react";
 
-type Overview = {
-  observed_at: string; source: string; cpu_cores: number; memory_mib: number;
-  pods_running: number; pods_pending: number; nodes_ready: number; nodes_total: number;
-};
-type Workload = { namespace: string; pod: string; cpu_millicores?: number; memory_mib?: number; cpu_p95_millicores?: number; memory_p95_mib?: number };
+import type { MonitoringData } from "./use-monitoring-data";
 
-const API = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
-
-export default function LiveMonitoring() {
-  const { apiFetch } = useAuth();
-  const [overview, setOverview] = useState<Overview | null>(null);
-  const [workloads, setWorkloads] = useState<Workload[]>([]);
-  const [error, setError] = useState("");
-  const [updated, setUpdated] = useState("");
-
-  useEffect(() => {
-    let active = true;
-    const refresh = async () => {
-      try {
-        const [summaryResponse, workloadsResponse] = await Promise.all([
-          apiFetch(`${API}/v1/monitoring/overview`),
-          apiFetch(`${API}/v1/monitoring/workloads`),
-        ]);
-        if (!summaryResponse.ok || !workloadsResponse.ok) throw new Error("API or Prometheus is unavailable. Check API URL, authentication and Prometheus connection.");
-        const [summary, workloadPayload] = await Promise.all([summaryResponse.json(), workloadsResponse.json()]);
-        if (!active) return;
-        setOverview(summary);
-        setWorkloads(workloadPayload.items || []);
-        setUpdated(new Date().toLocaleTimeString());
-        setError("");
-      } catch (e) {
-        if (active) setError(e instanceof Error ? e.message : "Unable to load live metrics");
-      }
-    };
-    refresh();
-    const timer = window.setInterval(refresh, 30000);
-    return () => { active = false; window.clearInterval(timer); };
-  }, [apiFetch]);
+export default function LiveMonitoring({ data }: { data: MonitoringData }) {
+  const { overview, workloads, error, loading, observedAt, refresh } = data;
+  const updated = observedAt ? new Date(observedAt).toLocaleTimeString() : "—";
 
   return (
     <section className="panel live-panel">
       <div className="panel-heading">
         <div><h2><Activity size={15} /> Live cluster telemetry</h2><p>Prometheus · refresh interval 30 seconds</p></div>
-        <span className={overview ? "live-state connected" : "live-state"}><i />{overview ? "Connected" : "Waiting for API"}</span>
+        <div className="live-heading-actions">
+          <span className={overview ? "live-state connected" : "live-state"}><i />{overview ? "Connected" : loading ? "Checking" : "Unavailable"}</span>
+          <button className="select-button live-refresh" onClick={() => void refresh()} disabled={loading} aria-label="Refresh live telemetry"><RefreshCw size={13} />Refresh</button>
+        </div>
       </div>
-      {error && <div className="live-error"><AlertCircle size={15} />{error}</div>}
+      {error && <div className="live-error" role="alert"><AlertCircle size={15} />{error}</div>}
       {overview ? <>
         <div className="live-metrics">
           <div><Cpu size={16}/><span>CPU consumption</span><strong>{overview.cpu_cores.toFixed(2)} cores</strong></div>
@@ -68,7 +35,7 @@ export default function LiveMonitoring() {
           {!workloads.length && <p className="live-empty">No pod metrics returned. Check kube-state-metrics and cAdvisor scrape targets.</p>}
         </div>
         <div className="live-foot"><span><i /> Last successful refresh {updated}</span><span>Source: Prometheus HTTP API · read only</span></div>
-      </> : <div className="live-empty"><RefreshCw size={16}/> Waiting for a successful Prometheus response. Demo values below are not live telemetry.</div>}
+      </> : <div className="live-empty"><RefreshCw size={16}/> Waiting for a successful Prometheus response. No telemetry values are displayed until the API returns a valid snapshot.</div>}
     </section>
   );
 }

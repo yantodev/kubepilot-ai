@@ -108,7 +108,7 @@ npm install
 npm run dev
 ```
 
-The dashboard shows a live Prometheus telemetry panel and live recommendation panel when the API, Prometheus and authentication are configured. Other legacy overview cards and the utilization chart are explicitly sample/preview data for now.
+The dashboard shows a live Prometheus telemetry panel, current Overview/Workloads snapshots, and a live recommendation panel when the API, Prometheus and authentication are configured. Historical utilization, SLO compliance, alert counts, and optimization scores are omitted until the API exposes those series; the frontend fails closed instead of showing preview values.
 
 
 ## Kubernetes deployment configuration

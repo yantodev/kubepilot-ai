@@ -247,3 +247,27 @@ button:disabled{cursor:not-allowed}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
 }
+
+.snapshot-badge{cursor:default;white-space:nowrap}
+.metric-live-state{display:inline-flex;align-items:center;gap:5px;border:1px solid color-mix(in srgb,var(--success) 24%,var(--line));background:var(--success-soft);color:var(--success);border-radius:999px;padding:4px 6px;font-size:8px;font-weight:750;letter-spacing:.35px}
+.metric-live-state i{width:5px;height:5px;border-radius:50%;background:currentColor}
+.live-heading-actions{display:flex;align-items:center;gap:8px}
+.live-refresh{height:29px;font-size:9px}
+.live-refresh svg{transition:transform .18s ease}
+.live-refresh:disabled svg{animation:telemetry-spin 1.2s linear infinite}
+@keyframes telemetry-spin{to{transform:rotate(360deg)}}
+.snapshot-list{margin-top:17px}
+.snapshot-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 2px;border-top:1px solid var(--line-soft)}
+.snapshot-values{display:flex;align-items:center;gap:14px;color:var(--text-body);font-size:9px;white-space:nowrap}
+.health-summary-wide{display:grid;justify-items:start;gap:5px;padding:20px 0 17px}
+.health-summary-wide>strong{font-size:11px}
+.health-summary-wide>span:not(.health-state){font-size:9px;color:var(--text-muted)}
+.health-state{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 7px;font-size:8px;font-weight:800;letter-spacing:.5px}
+.health-state i{width:5px;height:5px;border-radius:50%;background:currentColor}
+.health-state.healthy{background:var(--success-soft);color:var(--success)}
+.health-state.warning{background:var(--warning-soft);color:var(--warning)}
+.metric-cell{font-variant-numeric:tabular-nums;color:var(--text-body)}
+.telemetry-age{display:inline-flex;border-radius:5px;padding:4px 6px;background:var(--surface-subtle);color:var(--text-muted);font-variant-numeric:tabular-nums}
+.telemetry-age.stale{background:var(--warning-soft);color:var(--warning)}
+.telemetry-boundary{border-style:dashed}
+@media(max-width:650px){.live-heading-actions{align-items:flex-end;flex-direction:column;gap:5px}.live-refresh{font-size:0;padding:0 8px}.live-refresh svg{margin:0}.snapshot-values{align-items:flex-end;flex-direction:column;gap:3px}.snapshot-row{align-items:flex-start}}

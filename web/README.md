@@ -30,7 +30,7 @@ When OIDC variables are absent, the UI runs in local-development mode. The backe
 - Live cluster telemetry polls FastAPI/Prometheus every 30 seconds.
 - Live recommendations are derived from Prometheus workload P95 queries.
 - Approval queue and audit trail use the governance API.
-- Legacy overview cards and utilization chart remain sample data and are labelled as preview. Do not use those preview values for operational decisions.
+- Overview and Workloads use the current Prometheus snapshot and fail closed when telemetry is unavailable or malformed. Historical utilization, SLO compliance, alert counts, and optimization scores are not displayed until the API exposes those series.
 
 Configure `NEXT_PUBLIC_API_BASE_URL` to the FastAPI origin. See [../docs/integration.md](../docs/integration.md) for Prometheus requirements, OIDC claims, roles, and backend configuration.
 
