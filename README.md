@@ -79,6 +79,39 @@ Prometheus with kube-state-metrics and cAdvisor scraping. Start with
 `sudo bash scripts/install-k3s-monitoring.sh --dry-run` on the server.
 See [the k3s monitoring guide](docs/k3s-monitoring.md) for prerequisites and the SSH tunnel.
 
+## Install Docker Compose on Linux
+
+The repository includes [`scripts/install-docker-compose.sh`](scripts/install-docker-compose.sh),
+a Linux installer that downloads the official Docker Compose v2 CLI plugin with `curl`.
+It supports amd64/x86_64, arm64/aarch64, armv7, ppc64le, and s390x.
+
+Install for the current user (recommended for a non-root setup):
+
+```bash
+bash scripts/install-docker-compose.sh
+```
+
+Install system-wide for all users:
+
+```bash
+sudo bash scripts/install-docker-compose.sh --system
+```
+
+Preview the target and download URL without changing files:
+
+```bash
+bash scripts/install-docker-compose.sh --dry-run
+```
+
+After installation, use Docker Compose v2 with `docker compose`:
+
+```bash
+docker compose version
+```
+
+Docker Engine must already be installed to run containers. Manual binary installation
+does not automatically update Docker Compose; rerun the installer when an update is needed.
+
 ## Hermes Agent connector
 
 A native, read-only API connector is available in `plugins/hermes/kubepilot/`. It exposes health, monitoring overview, Pod workloads and deterministic recommendations from a **separately running KubePilot API**; it does not start services or write to Kubernetes.
