@@ -7,6 +7,7 @@ data:
   APP_ENV: "production"
   PROMETHEUS_URL: "http://prometheus.monitoring.svc.cluster.local:9090"
   PROMETHEUS_TIMEOUT_SECONDS: "10"
+  PROMETHEUS_CONFIG_FILE: "/data/prometheus.json"
   METRICS_MAX_AGE_SECONDS: "120"
   AUTH_ENABLED: "true"
   AUTH_JWKS_URL: "http://keycloak.keycloak.svc.cluster.local/realms/platform/protocol/openid-connect/certs"

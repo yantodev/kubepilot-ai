@@ -1,6 +1,7 @@
 from functools import lru_cache
+from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -12,6 +13,9 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     prometheus_url: str = "http://localhost:9090"
     prometheus_timeout_seconds: float = 10.0
+    prometheus_bearer_token: SecretStr = SecretStr("")
+    prometheus_config_file: Path = Path(".run/prometheus.json")
+    prometheus_allowed_hosts: str = ""
     metrics_max_age_seconds: int = 120
     cpu_safety_factor: float = Field(default=1.30, ge=1.0, le=3.0)
     memory_safety_factor: float = Field(default=1.20, ge=1.0, le=3.0)

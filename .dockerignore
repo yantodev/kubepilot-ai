@@ -4,6 +4,9 @@
 __pycache__
 .pytest_cache
 .ruff_cache
+.run
+.env
+.env.*
 .next
 node_modules
 web/node_modules

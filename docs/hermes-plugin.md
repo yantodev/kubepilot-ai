@@ -98,8 +98,10 @@ These are examples, not a deployed endpoint or commands executed by the installe
 The plugin includes a Dashboard UI under `dashboard/`. Hermes requires the
 page registration bundle to be JavaScript, so the bundle is intentionally thin
 and uses the host's `__HERMES_PLUGIN_SDK__`. Its telemetry adapter is Python in
-`dashboard/plugin_api.py`; it only performs GET requests to KubePilot and
-rejects missing, stale, malformed or contradictory Prometheus data.
+`dashboard/plugin_api.py`; telemetry uses GET requests to KubePilot and
+rejects missing, stale, malformed or contradictory Prometheus data. The Setup
+form can also test and save the Prometheus connection through dedicated,
+admin-only KubePilot endpoints. Agent tools remain read-only.
 
 After an explicitly approved installation and enablement, refresh the
 Dashboard plugin registry:
@@ -112,6 +114,47 @@ The `KubePilot` tab is visible in the Hermes sidebar's **Plugins** group. It is
 not a navbar replacement or a Kubernetes control surface. The backend route is
 mounted at `/api/plugins/kubepilot/`; restart the Hermes Dashboard when its
 version does not support hot-mounting newly discovered Python plugin routes.
+
+**Overview** displays read-only telemetry. **Setup** reports the effective
+KubePilot API URL, API authentication status and telemetry health, and includes
+a form for `PROMETHEUS_URL` and an optional **Prometheus bearer token**. This is
+separate from `KUBEPILOT_API_TOKEN`, which authorizes Hermes to access KubePilot.
+When KubePilot authentication is enabled, that API principal needs the `admin`
+role to read, test or save setup; a monitoring-only `viewer` token cannot do so.
+
+Use **Test connection** to check the unsaved URL and credential. It does not
+save anything and verifies only the query API, not scrape coverage. **Save
+configuration** persists the connection on the KubePilot server and immediately
+applies it to monitoring and live recommendations without restarting KubePilot.
+A blank token retains the existing one; use the removal checkbox to clear it.
+Changing the URL requires re-entering or explicitly removing an existing token,
+so credentials are never silently forwarded to another target. Tokens are never
+returned to the browser, included in validation errors, or stored in localStorage.
+
+Setup overrides environment defaults, including `PROMETHEUS_URL` and optional
+`PROMETHEUS_BEARER_TOKEN`. Overrides are stored atomically in the server-owned
+`PROMETHEUS_CONFIG_FILE` (default `.run/prometheus.json`, file mode `0600`); protect
+and back up that file as a secret. Use a writable persistent mount in containers;
+the Kubernetes ConfigMap selects `/data/prometheus.json` on the existing PVC.
+To return to environment defaults, stop the API, move that exact override file
+to a private backup location, and start the API again.
+
+For server-side request safety, Setup accepts the original environment URL's
+hostname plus loopback hosts. Add other exact trusted destinations using
+`PROMETHEUS_ALLOWED_HOSTS` on the API server and restart it before selecting
+them in the form. Remote connections using a bearer token require HTTPS;
+redirects and ambient HTTP proxies are not used. Prometheus queries still run
+on the KubePilot server; Hermes does not query Prometheus directly.
+
+After updating this feature, update the KubePilot API and reload the Hermes
+Dashboard Python plugin routes, then refresh the browser. A missing setup
+endpoint means the API or Dashboard process still runs the older version.
+A healthy `/health` response alone does not prove Prometheus scrape availability.
+
+For development verification, run `ruff check .`, `pytest -q` and
+`node tests/hermes_dashboard_ui.cjs`. The standalone UI checks exercise
+test/save, token replacement/removal, request races, error handling and timeouts
+with an isolated Hermes SDK harness; they do not call live services.
 
 For a local KubePilot API, the dashboard defaults to
 `http://127.0.0.1:8000`. For another host, set the non-secret URL in the

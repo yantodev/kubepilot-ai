@@ -1,16 +1,15 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from kubepilot.core.config import get_settings
+from kubepilot.core.prometheus_config import prometheus_client
 from kubepilot.observability.monitoring import overview, workloads
 from kubepilot.observability.prometheus import PrometheusClient
 from kubepilot.security.auth import require_roles
 
 router = APIRouter(prefix="/v1/monitoring", tags=["monitoring"])
-settings = get_settings()
 
 
 def prometheus() -> PrometheusClient:
-    return PrometheusClient(settings.prometheus_url, settings.prometheus_timeout_seconds)
+    return prometheus_client()
 
 
 @router.get("/overview")
@@ -26,7 +25,12 @@ async def get_workloads(namespace: str | None = Query(default=None, max_length=6
                         _user=Depends(require_roles("viewer", "operator", "admin"))):
     try:
         rows = await workloads(prometheus())
-        return {"items": [row for row in rows if namespace is None or row["namespace"] == namespace],
+        # Some short-lived/system pods expose resource requests before cAdvisor
+        # exposes runtime samples. Do not return those partial rows as workload
+        # telemetry: the dashboard validates metric age and would reject the
+        # entire response instead of displaying the valid rows.
+        complete_rows = [row for row in rows if "metrics_age_seconds" in row]
+        return {"items": [row for row in complete_rows if namespace is None or row["namespace"] == namespace],
                 "source": "prometheus"}
     except Exception as exc:
         raise HTTPException(status_code=503, detail="Prometheus workload metrics unavailable") from exc

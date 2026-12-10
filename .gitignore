@@ -8,6 +8,10 @@ __pycache__/
 .ruff_cache/
 .coverage
 dist/
+# Handwritten assets distributed with the Hermes plugin (no build step).
+!plugins/hermes/kubepilot/dashboard/dist/
+!plugins/hermes/kubepilot/dashboard/dist/index.js
+!plugins/hermes/kubepilot/dashboard/dist/style.css
 build/
 *.egg-info/
 .kube/
@@ -15,3 +19,15 @@ build/
 
 # Local development runner state
 .run/
+
+# Local databases and generated frontend state
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+node_modules/
+.next/
+*.tsbuildinfo
+web/next-env.d.ts
+# The only JavaScript package is under web/; this root lockfile is incidental.
+/package-lock.json

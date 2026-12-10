@@ -83,7 +83,7 @@ See [the k3s monitoring guide](docs/k3s-monitoring.md) for prerequisites and the
 
 A native, read-only API connector is available in `plugins/hermes/kubepilot/`. It exposes health, monitoring overview, Pod workloads and deterministic recommendations from a **separately running KubePilot API**; it does not start services or write to Kubernetes.
 
-The plugin also ships a Hermes Dashboard page. After the plugin is installed and enabled, rescan the Dashboard plugin registry; **KubePilot** appears in the Hermes sidebar under **Plugins**. The page is read-only and shows live Prometheus-backed node, Pod and workload telemetry.
+The plugin also ships a Hermes Dashboard page. After the plugin is installed and enabled, rescan the Dashboard plugin registry; **KubePilot** appears in the Hermes sidebar under **Plugins**. The page shows live Prometheus-backed node, Pod and workload telemetry. Its **Setup** menu separates KubePilot API connectivity from scrape failures and lets an API admin test and save the Prometheus URL and optional bearer token without restarting KubePilot. Tokens are write-only; agent tools and all Kubernetes access remain read-only. See [setup and secret storage](docs/hermes-plugin.md#hermes-dashboard-page).
 
 See [Hermes plugin installation and security](docs/hermes-plugin.md) for the explicit local installer, isolated verification, profile-scoped settings/secrets, shared-token authorization, and separately approved enablement. Local installation does not enable the plugin or restart Hermes. The remote subdirectory install command is documented for **after publication**, not for unpushed changes.
 

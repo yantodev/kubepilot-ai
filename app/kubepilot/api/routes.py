@@ -3,8 +3,8 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 
 from kubepilot.core.config import get_settings
+from kubepilot.core.prometheus_config import prometheus_client
 from kubepilot.observability.monitoring import workloads
-from kubepilot.observability.prometheus import PrometheusClient
 from kubepilot.optimizer.models import ResourceRecommendation, WorkloadMetrics
 from kubepilot.optimizer.recommender import recommend_resources
 from kubepilot.policy.guardrails import apply_guardrails
@@ -29,9 +29,8 @@ def resource_recommendation(metrics: WorkloadMetrics,
 
 @router.get("/v1/recommendations/live", tags=["recommendations"])
 async def live_recommendations(_user=Depends(require_roles("operator", "admin"))):
-    client = PrometheusClient(settings.prometheus_url, settings.prometheus_timeout_seconds)
     try:
-        rows = await workloads(client)
+        rows = await workloads(prometheus_client())
     except Exception as exc:
         raise HTTPException(status_code=503, detail="Prometheus metrics unavailable") from exc
     observed_at = datetime.now(timezone.utc)
