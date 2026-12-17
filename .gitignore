@@ -1,33 +1,78 @@
+# Environment and local secrets
 .env
 .env.*
 !.env.example
+
+# Python
 .venv/
+venv/
+env/
+ENV/
 __pycache__/
 *.py[cod]
+*$py.class
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
+.pyre/
+.pytype/
+.hypothesis/
+.tox/
+.nox/
 .coverage
+.coverage.*
+htmlcov/
+
+# Python build and packaging artifacts
+build/
 dist/
+*.egg-info/
+*.whl
+pip-wheel-metadata/
+
 # Handwritten assets distributed with the Hermes plugin (no build step).
 !plugins/hermes/kubepilot/dashboard/dist/
 !plugins/hermes/kubepilot/dashboard/dist/index.js
 !plugins/hermes/kubepilot/dashboard/dist/style.css
-build/
-*.egg-info/
+
+# Kubernetes and runtime state
 .kube/
+**/kubeconfig
+**/kubeconfig.*
+*.kubeconfig
+.run/
 *.log
 
-# Local development runner state
-.run/
-
-# Local databases and generated frontend state
+# Local databases
 *.db
 *.db-*
 *.sqlite
+*.sqlite-*
 *.sqlite3
+*.sqlite3-*
+
+# Node and Next.js build artifacts
 node_modules/
 .next/
+out/
+.vercel/
 *.tsbuildinfo
-web/next-env.d.ts
+next-env.d.ts
+
+# Package manager logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Local editor and operating-system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
 # The only JavaScript package is under web/; this root lockfile is incidental.
 /package-lock.json
