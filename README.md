@@ -1,6 +1,20 @@
-# KubePilot AI
+<h1 align="center">KubePilot AI</h1>
 
-Observability-first Kubernetes workload optimization. This bootstrap is **recommendation-only**: it calculates explainable CPU/memory candidates and never changes Kubernetes resources.
+<p align="center">
+  Observability-first Kubernetes workload optimization. This bootstrap is <strong>recommendation-only</strong>: it calculates explainable CPU/memory candidates and never changes Kubernetes resources.
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white" alt="Python 3.11+">
+  <img src="https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white" alt="FastAPI">
+  <img src="https://img.shields.io/badge/Next.js-15-000000?logo=next.js&logoColor=white" alt="Next.js 15">
+  <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React 19">
+  <img src="https://img.shields.io/badge/TypeScript-5.7-3178C6?logo=typescript&logoColor=white" alt="TypeScript 5.7">
+  <img src="https://img.shields.io/badge/Kubernetes-326CE5?logo=kubernetes&logoColor=white" alt="Kubernetes">
+  <img src="https://img.shields.io/badge/Prometheus-E6522C?logo=prometheus&logoColor=white" alt="Prometheus">
+  <img src="https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white" alt="Docker">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="Apache License 2.0"></a>
+</p>
 
 ## Features
 - FastAPI service and health endpoint
@@ -147,3 +161,7 @@ Verify the model ID and base URL with your gateway deployment. The starter uses 
 - Before any future mutation: scoped RBAC, namespace allowlist, bounds, delta limits, cooldown, approval, audit, canary, SLO verification, and rollback are mandatory.
 
 This scaffold is a development starter, not production-ready. The live telemetry and recommendation APIs require Prometheus and OIDC configuration. Pod-level metrics are not yet mapped to owning Deployments. Approval records do not apply cluster changes; the tuning endpoint remains fail-closed. Review `docs/integration.md` and `docs/` before deployment.
+
+## License
+
+KubePilot AI is open source and released under the [Apache License 2.0](LICENSE).
