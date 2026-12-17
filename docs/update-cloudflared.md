@@ -57,8 +57,8 @@ Jangan menjalankan script dari URL yang tidak dipercaya. Mengunduh ke file
 sementara dan meninjaunya lebih aman daripada langsung menjalankan hasil pipe
 `curl` ke `sh`.
 
-Jika memang menginginkan pola satu baris seperti installer k3s, gunakan `sh`
-sebagai root karena sintaks script ini kompatibel dengan POSIX `sh` pada Linux:
+Jika memang menginginkan pola satu baris, gunakan `sh` sebagai root karena
+sintaks script ini kompatibel dengan POSIX `sh` pada Linux:
 
 ```bash
 curl --fail --location --silent --show-error \
