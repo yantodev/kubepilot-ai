@@ -1,8 +1,8 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # Install the Docker Compose CLI plugin on Linux using the official release binary.
-set -Eeuo pipefail
+set -eu
+umask 077
 
-readonly SCRIPT_NAME="$(basename -- "$0")"
 readonly RELEASE_BASE_URL="https://github.com/docker/compose/releases/latest/download"
 
 log() {
@@ -19,9 +19,9 @@ usage() {
 Installer Docker Compose CLI plugin untuk Linux.
 
 Penggunaan:
-  bash scripts/install-docker-compose.sh
-  sudo bash scripts/install-docker-compose.sh --system
-  bash scripts/install-docker-compose.sh --dry-run
+  sh scripts/install-docker-compose.sh
+  sudo sh scripts/install-docker-compose.sh --system
+  sh scripts/install-docker-compose.sh --dry-run
 
 Mode instalasi:
   (default)        Instal untuk user saat ini di ~/.docker/cli-plugins/
@@ -62,7 +62,7 @@ parse_arguments() {
   SYSTEM_INSTALL=false
   INSTALL_DIR=''
 
-  while (($# > 0)); do
+  while [ "$#" -gt 0 ]; do
     case "$1" in
       --dry-run)
         DRY_RUN=true
@@ -71,7 +71,7 @@ parse_arguments() {
         SYSTEM_INSTALL=true
         ;;
       --install-dir)
-        (($# >= 2)) || die "--install-dir membutuhkan nilai direktori."
+        [ "$#" -ge 2 ] || die "--install-dir membutuhkan nilai direktori."
         INSTALL_DIR="$2"
         shift
         ;;
@@ -86,15 +86,15 @@ parse_arguments() {
     shift
   done
 
-  if [[ -n "$INSTALL_DIR" && "$SYSTEM_INSTALL" == true ]]; then
+  if [ -n "$INSTALL_DIR" ] && [ "$SYSTEM_INSTALL" = true ]; then
     die "Gunakan salah satu --system atau --install-dir, bukan keduanya."
   fi
 
-  if [[ -z "$INSTALL_DIR" ]]; then
-    if [[ "$SYSTEM_INSTALL" == true ]]; then
+  if [ -z "$INSTALL_DIR" ]; then
+    if [ "$SYSTEM_INSTALL" = true ]; then
       INSTALL_DIR='/usr/local/lib/docker/cli-plugins'
     else
-      [[ -n "${HOME:-}" ]] || die 'Variabel HOME belum tersedia.'
+      [ -n "${HOME:-}" ] || die 'Variabel HOME belum tersedia.'
       INSTALL_DIR="${DOCKER_CONFIG:-$HOME/.docker}/cli-plugins"
     fi
   fi
@@ -102,12 +102,17 @@ parse_arguments() {
 
 WORK_DIR=''
 TEMPORARY_TARGET=''
+DOWNLOAD_FILE=''
+ASSET=''
+DOWNLOAD_URL=''
+TARGET=''
+COMPOSE_VERSION=''
 
 cleanup() {
-  if [[ -n "$WORK_DIR" ]]; then
+  if [ -n "$WORK_DIR" ]; then
     rm -rf -- "$WORK_DIR"
   fi
-  if [[ -n "$TEMPORARY_TARGET" ]]; then
+  if [ -n "$TEMPORARY_TARGET" ]; then
     rm -f -- "$TEMPORARY_TARGET"
   fi
 }
@@ -120,54 +125,60 @@ main() {
   require_command mkdir
   require_command mv
   require_command rm
+  require_command id
   require_command uname
 
-  [[ "$(uname -s)" == 'Linux' ]] || die 'Script ini khusus untuk Linux.'
-  [[ "$INSTALL_DIR" = /* ]] || die 'Direktori instalasi harus berupa path absolut.'
-  [[ "$INSTALL_DIR" != '/' ]] || die 'Direktori instalasi tidak boleh root filesystem (/).'
+  [ "$(uname -s)" = 'Linux' ] || die 'Script ini khusus untuk Linux.'
+  case "$INSTALL_DIR" in
+    /*) ;;
+    *) die 'Direktori instalasi harus berupa path absolut.' ;;
+  esac
+  [ "$INSTALL_DIR" != '/' ] || die 'Direktori instalasi tidak boleh root filesystem (/).'
 
-  local asset="$(architecture_asset)"
-  local download_url="$RELEASE_BASE_URL/$asset"
-  local target="$INSTALL_DIR/docker-compose"
+  ASSET="$(architecture_asset)"
+  DOWNLOAD_URL="$RELEASE_BASE_URL/$ASSET"
+  TARGET="$INSTALL_DIR/docker-compose"
 
-  if [[ "$SYSTEM_INSTALL" == true && "$EUID" -ne 0 ]]; then
+  if [ "$SYSTEM_INSTALL" = true ] && [ "$(id -u)" -ne 0 ]; then
     die 'Mode --system membutuhkan root. Jalankan ulang dengan sudo.'
   fi
 
   log "Platform: Linux/$(uname -m)"
-  log "Target: $target"
-  log "Sumber: $download_url"
+  log "Target: $TARGET"
+  log "Sumber: $DOWNLOAD_URL"
 
-  if [[ "$DRY_RUN" == true ]]; then
+  if [ "$DRY_RUN" = true ]; then
     log 'Dry-run selesai; tidak ada file yang diubah.'
     return 0
   fi
 
   mkdir -p -- "$INSTALL_DIR"
   WORK_DIR="$(mktemp -d)"
-  local download_file
-  download_file="$WORK_DIR/docker-compose"
+  trap cleanup 0
+  DOWNLOAD_FILE="$WORK_DIR/docker-compose"
   TEMPORARY_TARGET="$(mktemp "$INSTALL_DIR/.docker-compose.XXXXXX")"
-  trap cleanup EXIT
 
   log 'Mengunduh Docker Compose menggunakan curl...'
   curl --fail --location --silent --show-error \
     --proto '=https' --proto-redir '=https' \
     --connect-timeout 10 --max-time 180 --retry 3 \
-    --output "$download_file" "$download_url"
+    --output "$DOWNLOAD_FILE" "$DOWNLOAD_URL"
 
-  [[ -s "$download_file" ]] || die 'File Docker Compose kosong setelah diunduh.'
-  install -m 0755 -- "$download_file" "$TEMPORARY_TARGET"
-  mv -f -- "$TEMPORARY_TARGET" "$target"
+  [ -s "$DOWNLOAD_FILE" ] || die 'File Docker Compose kosong setelah diunduh.'
+  install -m 0755 -- "$DOWNLOAD_FILE" "$TEMPORARY_TARGET"
+  mv -f -- "$TEMPORARY_TARGET" "$TARGET"
   TEMPORARY_TARGET=''
 
-  local compose_version
-  compose_version="$($target version 2>&1)" || die 'Binary Docker Compose gagal menjalankan pemeriksaan versi.'
-  [[ "$compose_version" == *'Docker Compose version '* ]] \
-    || die "Output versi Docker Compose tidak dikenali: $compose_version"
+  if ! COMPOSE_VERSION="$("$TARGET" version 2>&1)"; then
+    die 'Binary Docker Compose gagal menjalankan pemeriksaan versi.'
+  fi
+  case "$COMPOSE_VERSION" in
+    *'Docker Compose version '*) ;;
+    *) die "Output versi Docker Compose tidak dikenali: $COMPOSE_VERSION" ;;
+  esac
 
   log 'Instalasi berhasil.'
-  printf '%s\n' "$compose_version"
+  printf '%s\n' "$COMPOSE_VERSION"
 
   if command -v docker >/dev/null 2>&1; then
     log 'Docker Engine terdeteksi. Verifikasi perintah docker compose...'

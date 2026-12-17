@@ -84,23 +84,25 @@ See [the k3s monitoring guide](docs/k3s-monitoring.md) for prerequisites and the
 The repository includes [`scripts/install-docker-compose.sh`](scripts/install-docker-compose.sh),
 a Linux installer that downloads the official Docker Compose v2 CLI plugin with `curl`.
 It supports amd64/x86_64, arm64/aarch64, armv7, ppc64le, and s390x.
+See the [Docker Compose installation guide](docs/install-docker-compose.md) for
+local, system-wide, dry-run, custom-directory, and `curl` usage.
 
 Install for the current user (recommended for a non-root setup):
 
 ```bash
-bash scripts/install-docker-compose.sh
+sh scripts/install-docker-compose.sh
 ```
 
 Install system-wide for all users:
 
 ```bash
-sudo bash scripts/install-docker-compose.sh --system
+sudo sh scripts/install-docker-compose.sh --system
 ```
 
 Preview the target and download URL without changing files:
 
 ```bash
-bash scripts/install-docker-compose.sh --dry-run
+sh scripts/install-docker-compose.sh --dry-run
 ```
 
 After installation, use Docker Compose v2 with `docker compose`:
