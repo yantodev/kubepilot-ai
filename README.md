@@ -112,6 +112,13 @@ docker compose version
 Docker Engine must already be installed to run containers. Manual binary installation
 does not automatically update Docker Compose; rerun the installer when an update is needed.
 
+## Update cloudflared
+
+To update an existing `cloudflared` package and restart its systemd service,
+see [the cloudflared update guide](docs/update-cloudflared.md). The guide
+includes a `curl` workflow that downloads the script for review before running
+it with `sudo`.
+
 ## Hermes Agent connector
 
 A native, read-only API connector is available in `plugins/hermes/kubepilot/`. It exposes health, monitoring overview, Pod workloads and deterministic recommendations from a **separately running KubePilot API**; it does not start services or write to Kubernetes.
