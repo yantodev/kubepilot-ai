@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from kubepilot.api.auth import router as auth_router
+from kubepilot.api.clusters import router as clusters_router
 from kubepilot.api.governance import router as governance_router
 from kubepilot.api.monitoring import router as monitoring_router
 from kubepilot.api.prometheus_setup import router as prometheus_setup_router
@@ -30,6 +31,7 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 app.include_router(auth_router)
+app.include_router(clusters_router)
 app.include_router(recommendations_router)
 app.include_router(monitoring_router)
 app.include_router(prometheus_setup_router)

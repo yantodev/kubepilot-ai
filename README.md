@@ -21,7 +21,8 @@
 - Typed workload metrics input
 - Deterministic P95-based CPU/memory recommendation
 - Guardrails and fail-closed handling for stale metrics, SLO breaches, and OOM events
-- Read-only Prometheus HTTP client and live cluster telemetry API
+- Read-only Prometheus HTTP client and live multi-cluster telemetry API
+- Dashboard-managed monitoring clusters with Prometheus URL/token test and status cards
 - OIDC Authorization Code + PKCE frontend and JWT/JWKS verification
 - Server-side viewer/operator/admin role enforcement
 - P95-based live recommendations and database-backed approval/audit workflow

@@ -22,7 +22,7 @@ def test_workloads_omits_pods_without_runtime_metric_age(monkeypatch):
         return rows
 
     monkeypatch.setattr(monitoring, "workloads", fake_workloads)
-    monkeypatch.setattr(monitoring, "prometheus", lambda: object())
+    monkeypatch.setattr(monitoring, "prometheus", lambda _cluster_id=None: object())
 
     response = asyncio.run(monitoring.get_workloads(namespace=None, _user=None))
 

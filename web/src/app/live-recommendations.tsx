@@ -12,7 +12,7 @@ type Recommendation = {
 };
 const API = "/api";
 
-export default function LiveRecommendations() {
+export default function LiveRecommendations({ clusterId }: { clusterId?: string }) {
   const { apiFetch } = useAuth();
   const [items, setItems] = useState<Recommendation[]>([]);
   const [error, setError] = useState("");
@@ -23,7 +23,8 @@ export default function LiveRecommendations() {
   const refresh = async () => {
     setLoading(true);
     try {
-      const response = await apiFetch(`${API}/v1/recommendations/live`);
+      if (!clusterId) throw new Error("No monitoring cluster is configured. Open Clusters to add a Prometheus target.");
+      const response = await apiFetch(`${API}/v1/recommendations/live?cluster_id=${encodeURIComponent(clusterId)}`);
       if (!response.ok) throw new Error("Recommendations unavailable. Operator/admin authentication and Prometheus metrics are required.");
       const payload = await response.json();
       setItems(payload.items || []);
@@ -35,7 +36,7 @@ export default function LiveRecommendations() {
     }
   };
 
-  useEffect(() => { refresh(); }, [apiFetch]);
+  useEffect(() => { refresh(); }, [apiFetch, clusterId]);
 
   const requestApproval = async (item: Recommendation) => {
     const key = item.namespace + "/" + item.workload;

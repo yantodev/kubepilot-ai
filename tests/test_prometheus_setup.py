@@ -36,10 +36,6 @@ def test_setup_persists_private_configuration_without_exposing_token(setup_clien
     assert response.json()["prometheus_url"] == "http://127.0.0.1:9090"
     assert response.json()["source"] == "setup"
     assert "test-prometheus-token" not in response.text
-    from kubepilot.api.monitoring import prometheus
-    effective = prometheus()
-    assert effective.base_url == "http://127.0.0.1:9090/"
-    assert effective.bearer_token.get_secret_value() == "test-prometheus-token"
 
 
 def test_empty_token_preserves_and_explicit_clear_removes_token(setup_client):

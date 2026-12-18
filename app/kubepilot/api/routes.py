@@ -1,9 +1,13 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 
+from kubepilot.core.cluster_config import (
+    NoMonitoringCluster,
+    cluster_prometheus_client,
+    resolve_cluster,
+)
 from kubepilot.core.config import get_settings
-from kubepilot.core.prometheus_config import prometheus_client
 from kubepilot.observability.monitoring import workloads
 from kubepilot.optimizer.models import ResourceRecommendation, WorkloadMetrics
 from kubepilot.optimizer.recommender import recommend_resources
@@ -12,6 +16,11 @@ from kubepilot.security.auth import require_roles
 
 router = APIRouter()
 settings = get_settings()
+
+
+def prometheus(cluster_id: str | None = None):
+    cluster = resolve_cluster(cluster_id)
+    return cluster_prometheus_client(cluster, get_settings().prometheus_timeout_seconds)
 
 
 @router.post("/v1/recommendations/resources", tags=["recommendations"])
@@ -28,9 +37,16 @@ def resource_recommendation(metrics: WorkloadMetrics,
 
 
 @router.get("/v1/recommendations/live", tags=["recommendations"])
-async def live_recommendations(_user=Depends(require_roles("operator", "admin"))):
+async def live_recommendations(
+    cluster_id: str | None = Query(default=None, max_length=36),
+    _user=Depends(require_roles("operator", "admin")),
+):
     try:
-        rows = await workloads(prometheus_client())
+        rows = await workloads(prometheus(cluster_id))
+    except NoMonitoringCluster as exc:
+        raise HTTPException(status_code=404, detail="No monitoring cluster is configured") from exc
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(status_code=503, detail="Prometheus metrics unavailable") from exc
     observed_at = datetime.now(timezone.utc)

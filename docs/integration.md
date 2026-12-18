@@ -18,7 +18,7 @@ This release adds read-only Prometheus monitoring, deterministic P95 recommendat
 
 ## Prometheus requirements
 
-Configure `PROMETHEUS_URL` to an internal Prometheus service. The default queries require:
+Configure monitoring targets from the dashboard's **Dashboard** menu. Each cluster stores its Prometheus URL and optional bearer token in the KubePilot database; the API no longer requires `PROMETHEUS_URL` or a Prometheus token in `.env`. Use the **Test connection** action before saving a target. The default queries require:
 - cAdvisor/container metrics such as `container_cpu_usage_seconds_total` and `container_memory_working_set_bytes`
 - kube-state-metrics series such as `kube_pod_status_phase`, `kube_node_info`, and `kube_node_status_condition`
 - Pod labels `namespace` and `pod` retained by Prometheus relabeling
@@ -108,12 +108,12 @@ npm install
 npm run dev
 ```
 
-The dashboard shows a live Prometheus telemetry panel, current Overview/Workloads snapshots, and a live recommendation panel when the API, Prometheus and authentication are configured. Historical utilization, SLO compliance, alert counts, and optimization scores are omitted until the API exposes those series; the frontend fails closed instead of showing preview values.
+The dashboard shows a **Dashboard** menu containing one card per monitored cluster. Administrators can add, test, edit, enable/disable, and delete Prometheus targets from that menu; saved bearer tokens are never returned to the browser. The selected cluster drives Overview, Workloads, Monitoring, and recommendations. Historical utilization, SLO compliance, alert counts, and optimization scores are omitted until the API exposes those series; the frontend fails closed instead of showing preview values.
 
 
 ## Kubernetes deployment configuration
 
-The API Deployment consumes `kubepilot-api-config` and `kubepilot-api-secret` through `envFrom`. Update the Keycloak issuer, JWKS URL, audience, role client ID, frontend origin, and Prometheus service DNS in `deploy/kubernetes/configmap.yaml`. Create the database secret through your secret manager (do not commit real credentials):
+The API Deployment consumes `kubepilot-api-config` and `kubepilot-api-secret` through `envFrom`. Update the Keycloak issuer, JWKS URL, audience, role client ID, and frontend origin in `deploy/kubernetes/configmap.yaml`. Prometheus targets are created and managed from the dashboard, and are persisted in the API database volume. Create the database secret through your secret manager (do not commit real credentials):
 
 ```bash
 kubectl apply -f deploy/kubernetes/namespace.yaml

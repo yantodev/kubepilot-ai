@@ -5,7 +5,7 @@ import {
   Activity, ArrowUpRight, Bell, Boxes, Check, CheckCircle2,
   ChevronDown, CircleHelp, Cloud, Cpu, HardDrive, KeyRound,
   LayoutDashboard, Menu, MoreHorizontal, Palette, Search, Server,
-  Settings2, ShieldCheck, Sparkles, UserRound, X, Zap,
+  Plus, Settings2, ShieldCheck, Sparkles, UserRound, X, Zap,
 } from "lucide-react";
 import ThemeToggle from "./theme-toggle";
 import LiveMonitoring from "./live-monitoring";
@@ -13,11 +13,14 @@ import LiveRecommendations from "./live-recommendations";
 import AuthControls from "./auth-controls";
 import GovernancePanel from "./governance-panel";
 import { MonitoringData, MonitoringOverview, MonitoringWorkload, useMonitoringData } from "./use-monitoring-data";
+import ClustersView from "./clusters-view";
+import { useClusters } from "./use-clusters";
 
-type WorkspaceView = "Overview" | "Workloads" | "Monitoring" | "AI insights" | "Policies" | "Settings";
+type WorkspaceView = "Overview" | "Dashboard" | "Workloads" | "Monitoring" | "AI insights" | "Policies" | "Settings";
 
 const navItems: Array<{ label: WorkspaceView; icon: typeof LayoutDashboard }> = [
   { label: "Overview", icon: LayoutDashboard },
+  { label: "Dashboard", icon: Cloud },
   { label: "Workloads", icon: Boxes },
   { label: "Monitoring", icon: Activity },
   { label: "AI insights", icon: Sparkles },
@@ -28,6 +31,7 @@ const navItems: Array<{ label: WorkspaceView; icon: typeof LayoutDashboard }> = 
 const viewCopy: Record<WorkspaceView, { eyebrow: string; title: string; description: string }> = {
   Overview: { eyebrow: "CLUSTER SNAPSHOT", title: "Good morning", description: "Here’s what is happening across your Kubernetes environment right now." },
   Workloads: { eyebrow: "LIVE RESOURCE INVENTORY", title: "Workloads", description: "Search current pod telemetry returned by your Prometheus workspace." },
+  Dashboard: { eyebrow: "MONITORING TARGETS", title: "Dashboard", description: "Manage the Kubernetes clusters and Prometheus endpoints monitored by KubePilot." },
   Monitoring: { eyebrow: "LIVE TELEMETRY", title: "Monitoring", description: "Inspect read-only metrics sourced from your Prometheus workspace." },
   "AI insights": { eyebrow: "RECOMMENDATION CENTER", title: "AI insights", description: "Review explainable, policy-guarded recommendations before requesting approval." },
   Policies: { eyebrow: "GOVERNANCE", title: "Policies", description: "Manage approval decisions and inspect the safety controls protecting recommendations." },
@@ -41,9 +45,12 @@ export default function Dashboard() {
   const [notice, setNotice] = useState("");
   const [clusterOpen, setClusterOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [selectedCluster, setSelectedCluster] = useState("production-us-01");
   const [today, setToday] = useState("");
-  const telemetry = useMonitoringData();
+  const clustersData = useClusters();
+  const [selectedCluster, setSelectedCluster] = useState("");
+  const activeCluster = clustersData.clusters.find((cluster) => cluster.id === selectedCluster) || clustersData.clusters[0];
+  const activeClusterId = activeCluster?.id || "";
+  const telemetry = useMonitoringData(activeClusterId || undefined);
   const filtered = useMemo(
     () => telemetry.workloads.filter((workload) => (workload.pod + workload.namespace).toLowerCase().includes(query.toLowerCase())),
     [query, telemetry.workloads],
@@ -73,17 +80,18 @@ export default function Dashboard() {
         <div className="cluster-picker">
           <button className="cluster-switch" onClick={() => { setClusterOpen((open) => !open); setProfileOpen(false); }} aria-expanded={clusterOpen} aria-haspopup="listbox">
             <div className="cluster-icon"><Server size={16} /></div>
-            <div className="cluster-copy"><span>CONFIGURED CLUSTER</span><strong>{selectedCluster}</strong></div>
+            <div className="cluster-copy"><span>CONFIGURED CLUSTER</span><strong>{activeCluster?.name || "No cluster selected"}</strong></div>
             <ChevronDown size={15} className={`muted-icon ${clusterOpen ? "rotated" : ""}`} />
           </button>
           {clusterOpen && <div className="sidebar-popover cluster-popover" role="listbox" aria-label="Available clusters">
-            <div className="popover-label">CONFIGURED CLUSTER</div>
-            <button className="cluster-option selected" role="option" aria-selected={selectedCluster === "production-us-01"} onClick={() => { setSelectedCluster("production-us-01"); setClusterOpen(false); setNotice("Cluster production-us-01 selected."); }}>
+            <div className="popover-label">MONITORED CLUSTERS</div>
+            {clustersData.clusters.filter((cluster) => cluster.enabled).map((cluster) => <button key={cluster.id} className={`cluster-option ${activeClusterId === cluster.id ? "selected" : ""}`} role="option" aria-selected={activeClusterId === cluster.id} onClick={() => { setSelectedCluster(cluster.id); setClusterOpen(false); setNotice(`${cluster.name} selected.`); }}>
               <span className="cluster-option-icon"><Cloud size={14} /></span>
-              <span><strong>production-us-01</strong><small>{telemetry.overview ? "Prometheus connected" : telemetry.loading ? "Checking telemetry" : "Telemetry unavailable"}</small></span>
-              <CheckCircle2 size={14} />
-            </button>
-            <div className="popover-empty"><CircleHelp size={14} />Only configured cluster</div>
+              <span><strong>{cluster.name}</strong><small>{activeClusterId === cluster.id && telemetry.overview ? "Prometheus connected" : cluster.status === "healthy" ? "Healthy" : cluster.status === "unavailable" ? "Unavailable" : "Not tested"}</small></span>
+              {activeClusterId === cluster.id && <CheckCircle2 size={14} />}
+            </button>)}
+            {!clustersData.clusters.length && <div className="popover-empty"><CircleHelp size={14} />Add a cluster first</div>}
+            <button className="popover-add-cluster" onClick={() => selectView("Dashboard")}><Plus size={13} />Manage clusters</button>
           </div>}
         </div>
         <div className="nav-caption">WORKSPACE</div>
@@ -126,14 +134,15 @@ export default function Dashboard() {
 
           {active === "Overview" ? <>
             <LiveMonitoring data={telemetry} />
-            <LiveRecommendations />
+            <LiveRecommendations clusterId={activeClusterId || undefined} />
             <GovernancePanel />
             {telemetry.overview ? <OverviewData overview={telemetry.overview} workloads={telemetry.workloads} query={query} filtered={filtered} onQueryChange={setQuery} onReset={() => setQuery("")} onOpenWorkloads={() => selectView("Workloads")} /> : <TelemetryBoundary loading={telemetry.loading} error={telemetry.error} />}
-          </> : active === "Workloads" ? <WorkloadsView data={telemetry} filtered={filtered} query={query} onQueryChange={setQuery} onReset={() => setQuery("")} onOpenMonitoring={() => selectView("Monitoring")} />
+          </>            : active === "Dashboard" ? <ClustersView clusters={clustersData.clusters} loading={clustersData.loading} error={clustersData.error} onCreate={clustersData.createCluster} onUpdate={clustersData.updateCluster} onDelete={clustersData.deleteCluster} onTest={clustersData.testCluster} onTestSaved={clustersData.testSavedCluster} onRefresh={clustersData.refresh} onNotice={setNotice} />
+            : active === "Workloads" ? <WorkloadsView data={telemetry} filtered={filtered} query={query} onQueryChange={setQuery} onReset={() => setQuery("")} onOpenMonitoring={() => selectView("Monitoring")} />
             : active === "Monitoring" ? <MonitoringView data={telemetry} />
-            : active === "AI insights" ? <InsightsView onOpenPolicies={() => selectView("Policies")} />
+            : active === "AI insights" ? <InsightsView clusterId={activeClusterId || undefined} onOpenPolicies={() => selectView("Policies")} />
             : active === "Policies" ? <PoliciesView />
-            : <SettingsView selectedCluster={selectedCluster} onOpenMonitoring={() => selectView("Monitoring")} onShowNotice={setNotice} />}
+            : <SettingsView selectedCluster={activeCluster?.name || "None"} onOpenMonitoring={() => selectView("Monitoring")} onShowNotice={setNotice} />}
           <footer className="footer"><span>© 2026 KubePilot AI</span><span><i /> Recommendation-only mode <span className="footer-divider">·</span> <a href="https://github.com/yantodev/kubepilot-ai" target="_blank" rel="noreferrer">Documentation <ArrowUpRight size={11} /></a></span></footer>
         </div>
       </section>
@@ -213,9 +222,9 @@ function MonitoringView({ data }: { data: MonitoringData }) {
   </div>;
 }
 
-function InsightsView({ onOpenPolicies }: { onOpenPolicies: () => void }) {
+function InsightsView({ onOpenPolicies, clusterId }: { onOpenPolicies: () => void; clusterId?: string }) {
   return <div className="view-stack">
-    <LiveRecommendations />
+    <LiveRecommendations clusterId={clusterId} />
     <section className="insight-card insight-card-wide"><div className="insight-symbol"><Sparkles size={18} /></div><div className="insight-content"><div className="insight-label">HOW RECOMMENDATIONS WORK</div><h3>Evidence first, changes never automatic</h3><p>CPU and memory candidates are calculated deterministically from fresh P95 metrics. Stale data, OOM events, and policy concerns block a candidate for investigation.</p><button onClick={onOpenPolicies}>Review policy guardrails <ArrowUpRight size={14} /></button></div><div className="insight-decoration"><Zap size={78} /></div></section>
   </div>;
 }
@@ -232,7 +241,7 @@ function SettingsView({ selectedCluster, onOpenMonitoring, onShowNotice }: { sel
   return <div className="view-stack settings-stack">
     <section className="panel settings-panel"><div className="panel-heading"><div><h2>Workspace settings</h2><p>Local preferences are saved in this browser.</p></div><Settings2 size={19} className="policy-icon" /></div>
       <div className="settings-row"><div className="settings-row-icon"><Palette size={16} /></div><div><strong>Appearance</strong><span>Switch between system, light and dark themes.</span></div><ThemeToggle /></div>
-      <div className="settings-row"><div className="settings-row-icon"><Server size={16} /></div><div><strong>Active cluster</strong><span>Cluster selection is read-only until multi-cluster configuration is available.</span></div><b className="settings-value">{selectedCluster}</b></div>
+      <div className="settings-row"><div className="settings-row-icon"><Server size={16} /></div><div><strong>Active cluster</strong><span>Telemetry and recommendations use the cluster selected in the sidebar.</span></div><b className="settings-value">{selectedCluster}</b></div>
       <div className="settings-row"><div className="settings-row-icon"><KeyRound size={16} /></div><div><strong>Authentication</strong><span>{oidcConfigured ? "OIDC Authorization Code + PKCE is configured." : "Local development mode is active; OIDC variables are not configured."}</span></div><b className="settings-value">{oidcConfigured ? "OIDC" : "LOCAL"}</b></div>
       <div className="settings-actions"><button className="select-button" onClick={onOpenMonitoring}><Activity size={13} /> Check live telemetry</button><button className="filter-button" onClick={() => onShowNotice("Workspace preferences are stored locally in this browser.")}><CheckCircle2 size={13} /> Verify preferences</button></div>
     </section>

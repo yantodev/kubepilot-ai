@@ -80,7 +80,7 @@ function isWorkload(value: unknown): value is MonitoringWorkload {
     isOptionalMetric(candidate.oom_count_24h, true);
 }
 
-export function useMonitoringData(): MonitoringData {
+export function useMonitoringData(clusterId?: string): MonitoringData {
   const { apiFetch } = useAuth();
   const [overview, setOverview] = useState<MonitoringOverview | null>(null);
   const [workloads, setWorkloads] = useState<MonitoringWorkload[]>([]);
@@ -91,9 +91,13 @@ export function useMonitoringData(): MonitoringData {
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
+      if (!clusterId) {
+        throw new Error("No monitoring cluster is configured. Open Clusters to add a Prometheus target.");
+      }
+      const suffix = `?cluster_id=${encodeURIComponent(clusterId)}`;
       const [summaryResponse, workloadsResponse] = await Promise.all([
-        apiFetch(`${API}/v1/monitoring/overview`),
-        apiFetch(`${API}/v1/monitoring/workloads`),
+        apiFetch(`${API}/v1/monitoring/overview${suffix}`),
+        apiFetch(`${API}/v1/monitoring/workloads${suffix}`),
       ]);
       if (!summaryResponse.ok || !workloadsResponse.ok) {
         throw new Error("Prometheus telemetry is unavailable. Check API URL, authentication and scrape targets.");
@@ -121,7 +125,7 @@ export function useMonitoringData(): MonitoringData {
     } finally {
       setLoading(false);
     }
-  }, [apiFetch]);
+  }, [apiFetch, clusterId]);
 
   useEffect(() => {
     void refresh();
