@@ -50,6 +50,8 @@ spec:
           envFrom:
             - configMapRef:
                 name: kubepilot-api-config
+            - secretRef:
+                name: kubepilot-api-secret
           readinessProbe:
             httpGet:
               path: /health

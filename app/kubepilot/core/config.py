@@ -13,6 +13,10 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     prometheus_url: str = "http://localhost:9090"
     prometheus_timeout_seconds: float = 10.0
+    llm_base_url: str = "https://bvk-dev-codex-lb.peentar.dev/backend-api/codex"
+    llm_model: str = "gpt-5.6-luna"
+    llm_wire_api: str = "responses"
+    llm_timeout_seconds: float = 30.0
     prometheus_bearer_token: SecretStr = SecretStr("")
     prometheus_config_file: Path = Path(".run/prometheus.json")
     prometheus_allowed_hosts: str = ""

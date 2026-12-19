@@ -87,8 +87,16 @@ def test_cluster_rejects_urls_with_embedded_credentials_or_query(cluster_client)
         assert "secret" not in response.text
 
 
-def test_monitoring_requires_a_configured_cluster(monkeypatch):
+def test_monitoring_requires_a_configured_cluster(monkeypatch, tmp_path):
     from kubepilot.api import monitoring
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'empty.db'}")
+    store.Base.metadata.create_all(engine)
+    monkeypatch.setattr(
+        __import__("kubepilot.core.cluster_config", fromlist=["SessionLocal"]),
+        "SessionLocal",
+        sessionmaker(bind=engine, expire_on_commit=False),
+    )
 
     async def fail_if_called(_client):
         pytest.fail("Prometheus must not be called without a configured cluster")

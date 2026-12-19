@@ -36,7 +36,7 @@
 Kubernetes -> Prometheus -> KubePilot API -> Optimizer -> Policy Guardrails
                                                    |
                                              Recommendation
-Optional LLM: explanation/summarization only; never numeric authority or Kubernetes writer.
+Optional LLM: evidence explanation/summarization only; deterministic code remains numeric authority and the LLM is never a Kubernetes writer.
 ```
 
 ## Quick start (API + Web)

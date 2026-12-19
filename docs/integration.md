@@ -110,6 +110,10 @@ npm run dev
 
 The dashboard shows a **Dashboard** menu containing one card per monitored cluster. Administrators can add, test, edit, enable/disable, and delete Prometheus targets from that menu; saved bearer tokens are never returned to the browser. The selected cluster drives Overview, Workloads, Monitoring, and recommendations. Historical utilization, SLO compliance, alert counts, and optimization scores are omitted until the API exposes those series; the frontend fails closed instead of showing preview values.
 
+Recommendations are classified deterministically as `health`, `warning`, or `danger`. Warning and danger items are analyzed automatically with `POST /v1/recommendations/ai-analysis` using a server-side Prometheus snapshot. Health items do not call the LLM automatically; they show an **Analyze with AI** action for on-demand analysis. The list is paginated with a maximum of 5 items per page. The LLM provides a summary, priority, confidence, risks, and next steps; deterministic P95 calculations and policy guardrails remain authoritative for CPU/memory numbers. The LLM cannot call Kubernetes or submit approvals. Configure the optional explanation layer with `LLM_BASE_URL`, `LLM_MODEL`, `LLM_WIRE_API`, `LLM_TIMEOUT_SECONDS`, and the secret `CODEX_LB_API_KEY`. If the key or gateway is unavailable, the deterministic recommendation remains available and no fake AI result is displayed.
+
+For Kubernetes, put `CODEX_LB_API_KEY` in `kubepilot-api-secret`; the Deployment imports that Secret server-side. Never place the key in `NEXT_PUBLIC_*` variables or send it from the browser.
+
 
 ## Kubernetes deployment configuration
 
