@@ -65,7 +65,8 @@ def _recommendation_from_row(row: dict) -> tuple[WorkloadMetrics, ResourceRecomm
     )
     try:
         candidate = apply_guardrails(
-            recommend_resources(metrics, settings.cpu_safety_factor, settings.memory_safety_factor),
+            recommend_resources(metrics, settings.cpu_safety_factor, settings.memory_safety_factor,
+                                settings.metrics_max_age_seconds),
             settings,
         )
     except ValueError as exc:
@@ -78,11 +79,12 @@ def _recommendation_from_row(row: dict) -> tuple[WorkloadMetrics, ResourceRecomm
         "workload": row["pod"],
         "metrics": {
             **metrics.model_dump(),
+            "oom_count_24h": row.get("oom_count_24h"),
             "cpu_request_millicores": row.get("cpu_request_millicores"),
             "memory_request_mib": row.get("memory_request_mib"),
         },
         "recommendation": candidate.model_dump(),
-        "status": recommendation_status(metrics, candidate),
+        "status": recommendation_status(metrics, candidate, settings.metrics_max_age_seconds),
         "mode": "recommendation-only",
     }
     return metrics, candidate, item
@@ -110,7 +112,8 @@ async def _automatic_analysis(row: dict, metrics: WorkloadMetrics, candidate: Re
 def resource_recommendation(metrics: WorkloadMetrics,
                             _user=Depends(require_roles("operator", "admin"))) -> dict:
     try:
-        candidate = recommend_resources(metrics, settings.cpu_safety_factor, settings.memory_safety_factor)
+        candidate = recommend_resources(metrics, settings.cpu_safety_factor, settings.memory_safety_factor,
+                                        settings.metrics_max_age_seconds)
         safe = apply_guardrails(candidate, settings)
         return {"mode": "recommendation-only", "namespace": metrics.namespace,
                 "workload": metrics.workload, "recommendation": safe.model_dump(),
@@ -157,7 +160,8 @@ async def analyze_recommendation(
     )
     try:
         deterministic = apply_guardrails(
-            recommend_resources(metrics, settings.cpu_safety_factor, settings.memory_safety_factor),
+            recommend_resources(metrics, settings.cpu_safety_factor, settings.memory_safety_factor,
+                                settings.metrics_max_age_seconds),
             settings,
         )
     except ValueError as exc:

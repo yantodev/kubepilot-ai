@@ -1,7 +1,9 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class WorkloadMetrics(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
+
     namespace: str = Field(min_length=1, max_length=63)
     workload: str = Field(min_length=1, max_length=253)
     cpu_p95_millicores: float = Field(gt=0)

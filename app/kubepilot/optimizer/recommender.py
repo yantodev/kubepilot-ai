@@ -3,9 +3,10 @@ import math
 from kubepilot.optimizer.models import ResourceRecommendation, WorkloadMetrics
 
 
-def recommendation_status(metrics: WorkloadMetrics, recommendation: ResourceRecommendation) -> str:
+def recommendation_status(metrics: WorkloadMetrics, recommendation: ResourceRecommendation,
+                          metrics_max_age_seconds: int = 120) -> str:
     """Classify evidence for UI urgency; never changes numeric recommendations."""
-    if metrics.metrics_age_seconds > 120 or metrics.oom_count_24h > 0 or recommendation.requires_investigation:
+    if metrics.metrics_age_seconds > metrics_max_age_seconds or metrics.oom_count_24h > 0 or recommendation.requires_investigation:
         return "danger"
     if metrics.cpu_throttling_ratio is not None and metrics.cpu_throttling_ratio >= 0.10:
         return "warning"
@@ -13,9 +14,10 @@ def recommendation_status(metrics: WorkloadMetrics, recommendation: ResourceReco
 
 
 def recommend_resources(
-    metrics: WorkloadMetrics, cpu_safety_factor: float, memory_safety_factor: float
+    metrics: WorkloadMetrics, cpu_safety_factor: float, memory_safety_factor: float,
+    metrics_max_age_seconds: int = 120,
 ) -> ResourceRecommendation:
-    if metrics.metrics_age_seconds > 120:
+    if metrics.metrics_age_seconds > metrics_max_age_seconds:
         raise ValueError("metrics are stale; refusing to calculate a recommendation")
     if metrics.slo_breach:
         return ResourceRecommendation(

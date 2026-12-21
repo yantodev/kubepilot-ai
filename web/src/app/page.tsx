@@ -135,13 +135,13 @@ export default function Dashboard() {
           {active === "Overview" ? <>
             <LiveMonitoring data={telemetry} />
             <LiveRecommendations clusterId={activeClusterId || undefined} />
-            <GovernancePanel />
+            <GovernancePanel clusterId={activeClusterId || undefined} />
             {telemetry.overview ? <OverviewData overview={telemetry.overview} workloads={telemetry.workloads} query={query} filtered={filtered} onQueryChange={setQuery} onReset={() => setQuery("")} onOpenWorkloads={() => selectView("Workloads")} /> : <TelemetryBoundary loading={telemetry.loading} error={telemetry.error} />}
           </>            : active === "Dashboard" ? <ClustersView clusters={clustersData.clusters} loading={clustersData.loading} error={clustersData.error} onCreate={clustersData.createCluster} onUpdate={clustersData.updateCluster} onDelete={clustersData.deleteCluster} onTest={clustersData.testCluster} onTestSaved={clustersData.testSavedCluster} onRefresh={clustersData.refresh} onNotice={setNotice} />
             : active === "Workloads" ? <WorkloadsView data={telemetry} filtered={filtered} query={query} onQueryChange={setQuery} onReset={() => setQuery("")} onOpenMonitoring={() => selectView("Monitoring")} />
             : active === "Monitoring" ? <MonitoringView data={telemetry} />
             : active === "AI insights" ? <InsightsView clusterId={activeClusterId || undefined} onOpenPolicies={() => selectView("Policies")} />
-            : active === "Policies" ? <PoliciesView />
+            : active === "Policies" ? <PoliciesView clusterId={activeClusterId || undefined} />
             : <SettingsView selectedCluster={activeCluster?.name || "None"} onOpenMonitoring={() => selectView("Monitoring")} onShowNotice={setNotice} />}
           <footer className="footer"><span>© 2026 KubePilot AI</span><span><i /> Recommendation-only mode <span className="footer-divider">·</span> <a href="https://github.com/yantodev/kubepilot-ai" target="_blank" rel="noreferrer">Documentation <ArrowUpRight size={11} /></a></span></footer>
         </div>
@@ -229,10 +229,9 @@ function InsightsView({ onOpenPolicies, clusterId }: { onOpenPolicies: () => voi
   </div>;
 }
 
-function PoliciesView() {
+function PoliciesView({ clusterId }: { clusterId?: string }) {
   return <div className="view-stack">
-    <GovernancePanel />
-    <section className="panel policy-panel"><div className="panel-heading"><div><h2>Policy guardrails</h2><p>Controls that keep recommendations explainable and safe</p></div><ShieldCheck size={20} className="policy-icon" /></div><div className="policy-row"><span><Check size={14} /> Stale metrics protection</span><b>Enabled</b></div><div className="policy-row"><span><Check size={14} /> SLO breach detection</span><b>Enabled</b></div><div className="policy-row"><span><Check size={14} /> OOM event protection</span><b>Enabled</b></div><div className="policy-row"><span><Check size={14} /> Namespace-scoped approvals</span><b>Enabled</b></div><div className="policy-note"><ShieldCheck size={14} /> Approval records intent only · no cluster changes</div></section>
+    <GovernancePanel clusterId={clusterId} />
   </div>;
 }
 

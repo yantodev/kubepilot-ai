@@ -32,3 +32,9 @@ def test_high_cpu_throttling_is_warning():
 def test_normal_workload_is_health():
     candidate = ResourceRecommendation(cpu_request_millicores=325, memory_request_mib=516, rationale=[])
     assert recommendation_status(metrics(), candidate) == "health"
+
+
+def test_classification_uses_same_freshness_policy_as_candidate():
+    candidate = ResourceRecommendation(cpu_request_millicores=325, memory_request_mib=516, rationale=[])
+    assert recommendation_status(metrics(metrics_age_seconds=61), candidate, 60) == "danger"
+    assert recommendation_status(metrics(metrics_age_seconds=121), candidate, 180) == "health"

@@ -13,7 +13,7 @@ This release adds read-only Prometheus monitoring, deterministic P95 recommendat
 | LLM explanation | Not implemented | LLM must remain explanation-only; deterministic code owns numeric decisions |
 | OIDC login | Implemented foundation | Authorization Code + PKCE browser client; configure an OIDC provider |
 | RBAC | Implemented | viewer/operator/admin role checks in API; server-side enforcement |
-| Approval and audit | Implemented foundation | Operator submits; a different admin approves/rejects; SQL persistence |
+| Approval and audit | Implemented, recommendation-only | Cluster-bound proposals; a different admin approves; admins may reject their own proposals; atomic SQL audit |
 | Kubernetes dynamic tuning | Disabled | No Kubernetes writer/controller; endpoint always fails closed |
 
 ## Prometheus requirements
@@ -74,7 +74,15 @@ The browser client stores the OIDC user in session storage. Use HTTPS, strict re
 
 ## Approval and audit semantics
 
-A change request stores a proposed CPU/memory request, rationale, requester, decision maker, status, and timestamps. A requester cannot approve their own request. The audit endpoint is admin-only.
+A new change request requires an explicit `cluster_id` and stores a proposed CPU/memory request, server-generated rationale, requester, decision maker, status, and timestamps. Submission and approval both re-query that cluster's Prometheus evidence and compare the proposed values against the current deterministic, policy-guarded candidate. Missing, stale, malformed, contradictory, OOM-positive, or explicit SLO-breach evidence blocks approval; changed resource candidates require resubmission. OOM evidence must be present rather than silently inferred as zero. A requester cannot approve their own request; an administrator may reject their own proposal. The audit endpoint is admin-only.
+
+Request creation and its audit event are committed together. Decisions use a conditional pending-to-final transition and commit the audit event in the same transaction, preventing competing reviewers from recording contradictory decisions. These are operational records, not Kubernetes writes.
+
+`GET /v1/governance/policies` reports effective resource bounds, the configured maximum metric age, and actual control capabilities. SLO sourcing is `not_configured`; namespace-scoped RBAC is `not_implemented`. Workspace-wide roles remain enforced. The Policies screen must not interpret either missing integration as enabled or SLO-healthy. There is no policy-editing endpoint in this release.
+
+`GET /v1/governance/change-requests` and `GET /v1/governance/audit` accept `cluster_id`, `page` (starting at 1), and `limit` (1–100; default 10), returning `items`, `total`, `page`, `limit`, and `has_more`. The selected cluster filter includes explicitly unscoped legacy records so old work is not hidden. Queue entries expose server-derived `can_approve`, `can_reject`, and `approval_block_reason`; the API still checks permissions independently of these UI hints.
+
+Startup performs an additive `cluster_id` migration for existing SQLite/PostgreSQL stores. It never guesses which cluster an old request belongs to and does not change existing decisions. Legacy requests remain visible and may be rejected, but cannot be approved; submit a fresh cluster-bound proposal from AI insights instead. Back up the store before upgrading and avoid concurrent schema upgrades across replicas. Managed/versioned migrations remain a production prerequisite.
 
 **Approval records intent; it does not apply a Kubernetes patch.** The `/v1/tuning/apply` endpoint is deliberately fail-closed and returns HTTP 423 while tuning is disabled. Even if the flag is enabled, it currently returns HTTP 501 because a Kubernetes mutation adapter has not been implemented.
 

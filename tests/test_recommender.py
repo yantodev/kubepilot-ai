@@ -33,3 +33,15 @@ def test_slo_breach_blocks_tuning():
 
 def test_oom_blocks_tuning():
     assert recommend_resources(sample(oom_count_24h=1), 1.3, 1.2).requires_investigation
+
+
+def test_configured_freshness_boundary_is_used():
+    assert recommend_resources(sample(metrics_age_seconds=60), 1.3, 1.2, 60).cpu_request_millicores
+    with pytest.raises(ValueError, match="stale"):
+        recommend_resources(sample(metrics_age_seconds=61), 1.3, 1.2, 60)
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf")])
+def test_nonfinite_metrics_are_rejected(value):
+    with pytest.raises(ValueError):
+        sample(cpu_p95_millicores=value)

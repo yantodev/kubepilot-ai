@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from sqlalchemy import DateTime, Integer, String, Text, create_engine, select
+from sqlalchemy import DateTime, Integer, String, Text, create_engine, inspect, select, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 from kubepilot.core.config import get_settings
@@ -33,6 +33,7 @@ class Cluster(Base):
 class ChangeRequest(Base):
     __tablename__ = "change_requests"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    cluster_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     namespace: Mapped[str] = mapped_column(String(63), nullable=False)
     workload: Mapped[str] = mapped_column(String(253), nullable=False)
     proposed_cpu_millicores: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -64,11 +65,18 @@ SessionLocal = sessionmaker(bind=_engine, expire_on_commit=False)
 
 def init_store() -> None:
     Base.metadata.create_all(_engine)
+    # Additive migration: retain old records without guessing a cluster identity.
+    with _engine.begin() as connection:
+        if connection.dialect.name == "postgresql":
+            connection.execute(text("ALTER TABLE change_requests ADD COLUMN IF NOT EXISTS cluster_id VARCHAR(36)"))
+        elif "cluster_id" not in {column["name"] for column in inspect(connection).get_columns("change_requests")}:
+            connection.execute(text("ALTER TABLE change_requests ADD COLUMN cluster_id VARCHAR(36)"))
 
 
-def record_event(db, actor: str, action: str, resource_type: str, resource_id: str, detail: str) -> None:
+def record_event(db, actor: str, action: str, resource_type: str, resource_id: str, detail: str, *, commit: bool = True) -> None:
     db.add(AuditEvent(actor=actor, action=action, resource_type=resource_type, resource_id=resource_id, detail=detail))
-    db.commit()
+    if commit:
+        db.commit()
 
 
 def list_requests(db) -> list[ChangeRequest]:
