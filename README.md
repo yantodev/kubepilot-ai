@@ -25,7 +25,8 @@
 - Dashboard-managed monitoring clusters with Prometheus URL/token test and status cards
 - OIDC Authorization Code + PKCE frontend and JWT/JWKS verification
 - Server-side viewer/operator/admin role enforcement
-- P95-based live recommendations and database-backed approval/audit workflow
+- P95-based live recommendations and cluster-bound approval/audit workflow with fresh-evidence revalidation
+- Policies capabilities from the API, explicit missing integrations, and paginated approval/audit history
 - System-aware Light/Dark appearance with manual override
 - Dynamic tuning deliberately disabled; no Kubernetes write adapter
 - Codex-LB configuration for Codex CLI
@@ -151,8 +152,6 @@ See [Hermes plugin installation and security](docs/hermes-plugin.md) for the exp
 export CODEX_LB_API_KEY="your-api-key"
 codex
 ```
-
-Verify the model ID and base URL with your gateway deployment. The starter uses the previously discussed `gpt-5.6-luna` model and `https://bvk-dev-codex-lb.peentar.dev/backend-api/codex` endpoint.
 
 ## Safety
 - No Kubernetes write client is included.
