@@ -5,7 +5,12 @@ import httpx
 import pytest
 
 from kubepilot.ai.analysis import analyze_evidence
-from kubepilot.ai.client import AIClient, AIConfigurationError, parse_response_text
+from kubepilot.ai.client import (
+    AIClient,
+    AIConfigurationError,
+    HolmesClient,
+    parse_response_text,
+)
 from kubepilot.optimizer.models import ResourceRecommendation
 
 
@@ -114,3 +119,30 @@ def test_ai_client_posts_responses_payload():
     assert requests[0].url.path == "/v1/responses"
     assert requests[0].headers["authorization"] == "Bearer test-key"
     assert json.loads(requests[0].content)["model"] == "test-model"
+
+
+def test_holmes_client_posts_structured_chat_request():
+    requests = []
+
+    async def handler(request):
+        requests.append(request)
+        return httpx.Response(
+            200,
+            json={"analysis": json.dumps({"summary": "Looks safe"})},
+        )
+
+    client = HolmesClient(
+        base_url="http://holmes.test:5050",
+        api_key="holmes-key",
+        model="codex-lb",
+        transport=httpx.MockTransport(handler),
+    )
+
+    assert asyncio.run(client.complete("analyze this evidence")) == '{"summary": "Looks safe"}'
+
+    assert requests[0].url.path == "/api/chat"
+    assert requests[0].headers["x-api-key"] == "holmes-key"
+    payload = json.loads(requests[0].content)
+    assert payload["model"] == "codex-lb"
+    assert payload["ask"] == "analyze this evidence"
+    assert payload["response_format"]["type"] == "json_schema"

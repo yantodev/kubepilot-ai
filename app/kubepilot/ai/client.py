@@ -141,3 +141,97 @@ class AIClient:
         if not chunks:
             raise AIRequestError("LLM stream did not contain text")
         return "".join(chunks)
+
+
+class HolmesClient:
+    """Client for the HolmesGPT HTTP API.
+
+    Holmes owns the upstream LLM credentials and tool configuration. KubePilot
+    sends evidence to Holmes for explanation only; deterministic recommendations
+    remain authoritative in KubePilot.
+    """
+
+    _response_format = {
+        "type": "json_schema",
+        "json_schema": {
+            "name": "KubePilotEvidenceAnalysis",
+            "strict": True,
+            "schema": {
+                "type": "object",
+                "properties": {
+                    "summary": {"type": "string", "maxLength": 1200},
+                    "priority": {"type": "string", "enum": ["low", "medium", "high"]},
+                    "confidence": {"type": "string", "enum": ["low", "medium", "high"]},
+                    "risks": {"type": "array", "items": {"type": "string"}, "maxItems": 8},
+                    "next_steps": {"type": "array", "items": {"type": "string"}, "maxItems": 8},
+                },
+                "required": ["summary", "priority", "confidence", "risks", "next_steps"],
+                "additionalProperties": False,
+            },
+        },
+    }
+
+    def __init__(
+        self,
+        base_url: str,
+        model: str,
+        api_key: str = "",
+        timeout_seconds: float = 60.0,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ):
+        normalized = base_url.strip().rstrip("/")
+        if not normalized or not model.strip():
+            raise AIConfigurationError("Holmes API URL and model are required")
+        self.base_url = normalized
+        self.model = model.strip()
+        self.api_key = api_key.strip()
+        self.timeout_seconds = timeout_seconds
+        self.transport = transport
+
+    async def complete(self, prompt: str) -> str:
+        if not prompt.strip():
+            raise AIRequestError("LLM prompt cannot be empty")
+
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["X-API-Key"] = self.api_key
+        body = {
+            "ask": prompt,
+            "model": self.model,
+            "stream": False,
+            "response_format": self._response_format,
+            "additional_system_prompt": (
+                "This is an internal KubePilot evidence-analysis request. "
+                "Do not call tools, query Kubernetes, or change any resource. "
+                "Use only the evidence in the user message and return the requested JSON."
+            ),
+            "behavior_controls": {
+                "toolset_instructions": False,
+                "todowrite_instructions": False,
+                "todowrite_reminder": False,
+            },
+        }
+        try:
+            async with httpx.AsyncClient(
+                timeout=self.timeout_seconds,
+                trust_env=False,
+                transport=self.transport,
+            ) as client:
+                response = await client.post(
+                    f"{self.base_url}/api/chat",
+                    headers=headers,
+                    json=body,
+                )
+                response.raise_for_status()
+                payload = response.json()
+        except (httpx.HTTPError, ValueError, json.JSONDecodeError) as exc:
+            raise AIRequestError("Holmes API analysis request failed") from exc
+
+        if not isinstance(payload, dict):
+            raise AIRequestError("Holmes API response was malformed")
+        analysis = payload.get("analysis")
+        if isinstance(analysis, str) and analysis.strip():
+            return analysis
+        if isinstance(analysis, dict):
+            return json.dumps(analysis)
+        raise AIRequestError("Holmes API response did not contain analysis text")

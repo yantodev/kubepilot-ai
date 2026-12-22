@@ -7,6 +7,10 @@ data:
   APP_ENV: "production"
   PROMETHEUS_TIMEOUT_SECONDS: "10"
   METRICS_MAX_AGE_SECONDS: "120"
+  # Point this at the HolmesGPT Service reachable from the KubePilot namespace.
+  HOLMES_API_URL: "http://holmes:5050"
+  HOLMES_MODEL: "codex-lb"
+  HOLMES_TIMEOUT_SECONDS: "60"
   AUTH_ENABLED: "true"
   AUTH_JWKS_URL: "http://keycloak.keycloak.svc.cluster.local/realms/platform/protocol/openid-connect/certs"
   AUTH_ISSUER: "https://keycloak.yantodev.my.id/realms/platform"

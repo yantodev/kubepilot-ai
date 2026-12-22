@@ -1,12 +1,11 @@
 import asyncio
-import os
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from kubepilot.ai.analysis import analyze_evidence
-from kubepilot.ai.client import AIClient, AIConfigurationError, AIRequestError
+from kubepilot.ai.client import AIConfigurationError, AIRequestError, HolmesClient
 from kubepilot.core.cluster_config import (
     NoMonitoringCluster,
     cluster_prometheus_client,
@@ -31,15 +30,14 @@ class AIAnalysisRequest(BaseModel):
     workload: str = Field(min_length=1, max_length=253)
 
 
-def llm_client() -> AIClient:
+def llm_client() -> HolmesClient:
     settings = get_settings()
     try:
-        return AIClient(
-            base_url=settings.llm_base_url,
-            api_key=os.environ.get("CODEX_LB_API_KEY", ""),
-            model=settings.llm_model,
-            wire_api=settings.llm_wire_api,
-            timeout_seconds=settings.llm_timeout_seconds,
+        return HolmesClient(
+            base_url=settings.holmes_api_url,
+            model=settings.holmes_model,
+            api_key=settings.holmes_api_key.get_secret_value(),
+            timeout_seconds=settings.holmes_timeout_seconds,
         )
     except AIConfigurationError as exc:
         raise HTTPException(status_code=503, detail="LLM analysis is not configured") from exc

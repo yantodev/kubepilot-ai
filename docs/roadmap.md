@@ -15,10 +15,10 @@
 - [ ] Workload classification and historical peak features
 
 ## Phase 3: AI assistance
-- [ ] Structured evidence summarization
-- [ ] Optional Codex-LB explanation adapter
-- [ ] Output schema validation and prompt-injection tests
-- [ ] Timeout, cost, and fallback policies
+- [x] Structured evidence summarization through HolmesGPT
+- [x] Optional HolmesGPT explanation adapter
+- [x] Output schema validation and evidence-only prompt boundary
+- [x] Timeout and deterministic fallback policy
 
 ## Phase 4: Safe controller
 - [ ] Kubernetes read-only inventory

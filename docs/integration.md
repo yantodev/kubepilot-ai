@@ -10,7 +10,7 @@ This release adds read-only Prometheus monitoring, deterministic P95 recommendat
 | Live cluster telemetry | Implemented | CPU, memory working set, running/pending pods, Ready/total nodes |
 | Workload telemetry | Implemented | Pod-level CPU/memory and 24h P95 query; requires kube-state-metrics/cAdvisor |
 | Recommendations | Implemented | Deterministic P95 calculation with safety factors and stale-metric rejection |
-| LLM explanation | Not implemented | LLM must remain explanation-only; deterministic code owns numeric decisions |
+| LLM explanation | Implemented through HolmesGPT | Holmes receives evidence only; deterministic code owns numeric decisions |
 | OIDC login | Implemented foundation | Authorization Code + PKCE browser client; configure an OIDC provider |
 | RBAC | Implemented | viewer/operator/admin role checks in API; server-side enforcement |
 | Approval and audit | Implemented, recommendation-only | Cluster-bound proposals; a different admin approves; admins may reject their own proposals; atomic SQL audit |
@@ -118,9 +118,9 @@ npm run dev
 
 The dashboard shows a **Dashboard** menu containing one card per monitored cluster. Administrators can add, test, edit, enable/disable, and delete Prometheus targets from that menu; saved bearer tokens are never returned to the browser. The selected cluster drives Overview, Workloads, Monitoring, and recommendations. Historical utilization, SLO compliance, alert counts, and optimization scores are omitted until the API exposes those series; the frontend fails closed instead of showing preview values.
 
-Recommendations are classified deterministically as `health`, `warning`, or `danger`. Warning and danger items are analyzed automatically with `POST /v1/recommendations/ai-analysis` using a server-side Prometheus snapshot. Health items do not call the LLM automatically; they show an **Analyze with AI** action for on-demand analysis. The list is paginated with a maximum of 5 items per page. The LLM provides a summary, priority, confidence, risks, and next steps; deterministic P95 calculations and policy guardrails remain authoritative for CPU/memory numbers. The LLM cannot call Kubernetes or submit approvals. Configure the optional explanation layer with `LLM_BASE_URL`, `LLM_MODEL`, `LLM_WIRE_API`, `LLM_TIMEOUT_SECONDS`, and the secret `CODEX_LB_API_KEY`. If the key or gateway is unavailable, the deterministic recommendation remains available and no fake AI result is displayed.
+Recommendations are classified deterministically as `health`, `warning`, or `danger`. Warning and danger items are analyzed automatically with `POST /v1/recommendations/ai-analysis` using a server-side Prometheus snapshot. Health items do not call the LLM automatically; they show an **Analyze with AI** action for on-demand analysis. The list is paginated with a maximum of 5 items per page. HolmesGPT provides a summary, priority, confidence, risks, and next steps; deterministic P95 calculations and policy guardrails remain authoritative for CPU/memory numbers. KubePilot instructs Holmes not to call tools for this evidence-only request, and the result is validated against a strict JSON schema. Configure the integration with `HOLMES_API_URL`, `HOLMES_MODEL`, `HOLMES_API_KEY` (when Holmes authentication is enabled), and `HOLMES_TIMEOUT_SECONDS`. If Holmes is unavailable, the deterministic recommendation remains available and no fake AI result is displayed.
 
-For Kubernetes, put `CODEX_LB_API_KEY` in `kubepilot-api-secret`; the Deployment imports that Secret server-side. Never place the key in `NEXT_PUBLIC_*` variables or send it from the browser.
+For Kubernetes, put `HOLMES_API_KEY` in `kubepilot-api-secret` only when the Holmes API requires authentication. Keep the upstream LLM key in the Holmes deployment's Secret; never place either key in `NEXT_PUBLIC_*` variables or send them from the browser. The KubePilot API must be able to resolve and reach `HOLMES_API_URL` from its runtime network.
 
 
 ## Kubernetes deployment configuration

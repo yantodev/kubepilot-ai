@@ -29,7 +29,7 @@
 - Policies capabilities from the API, explicit missing integrations, and paginated approval/audit history
 - System-aware Light/Dark appearance with manual override
 - Dynamic tuning deliberately disabled; no Kubernetes write adapter
-- Codex-LB configuration for Codex CLI
+- Optional HolmesGPT-backed evidence analysis
 - Tests, Dockerfile, Kubernetes starter manifests, and CI
 
 ## Architecture
@@ -145,13 +145,22 @@ The plugin also ships a Hermes Dashboard page. After the plugin is installed and
 
 See [Hermes plugin installation and security](docs/hermes-plugin.md) for the explicit local installer, isolated verification, profile-scoped settings/secrets, shared-token authorization, and separately approved enablement. Local installation does not enable the plugin or restart Hermes. The remote subdirectory install command is documented for **after publication**, not for unpushed changes.
 
-## Codex-LB
-`.codex/config.toml` configures the `codex-lb` provider with the Responses API. Export the key; do not commit it:
+## HolmesGPT integration
+KubePilot can delegate evidence explanation to a separately running HolmesGPT
+server. Holmes owns the upstream LLM credentials and model list; KubePilot only
+sends the server-side Prometheus evidence and keeps deterministic resource
+recommendations authoritative.
 
 ```bash
-export CODEX_LB_API_KEY="your-api-key"
-codex
+HOLMES_API_URL=http://127.0.0.1:5050
+HOLMES_MODEL=codex-lb
+HOLMES_TIMEOUT_SECONDS=60
 ```
+
+Start HolmesGPT separately, configure its `~/.holmes/model_list.yaml`, and make
+sure the selected alias (for example `codex-lb`) exists there. If Holmes API
+authentication is enabled, set the same `HOLMES_API_KEY` in KubePilot's server
+environment. The upstream `CODEX_LB_API_KEY` stays in Holmes only.
 
 ## Safety
 - No Kubernetes write client is included.
