@@ -19,14 +19,14 @@ EXPECTED = {
 STAMP = "2026-12-02T13:00:00+00:00"
 WORKLOAD = {
     "namespace": "payments", "pod": "api-fixture", "cpu_millicores": 80,
-    "memory_mib": 120, "cpu_p95_millicores": 90, "memory_p95_mib": 130,
+    "memory_mib": 120,
     "metrics_age_seconds": 10, "oom_count_24h": 0,
 }
 CANDIDATE = {
     "namespace": "payments", "workload": "api-fixture", "observed_at": STAMP,
     "metrics": {
-        "namespace": "payments", "workload": "api-fixture", "cpu_p95_millicores": 90,
-        "memory_p95_mib": 130, "metrics_age_seconds": 10, "slo_breach": False,
+        "namespace": "payments", "workload": "api-fixture", "cpu_millicores": 90,
+        "memory_mib": 130, "metrics_age_seconds": 10, "slo_breach": False,
         "oom_count_24h": 0, "cpu_throttling_ratio": None,
     },
     "mode": "recommendation-only",
@@ -80,12 +80,12 @@ def main() -> None:
             payloads = {
                 "/health": {"status": "ok"},
                 "/v1/monitoring/overview": {
-                    "source": "prometheus", "observed_at": STAMP, "cpu_cores": 1.5,
+                    "source": "kubernetes", "metrics_source": "metrics-server", "observed_at": STAMP, "cpu_cores": 1.5,
                     "memory_mib": 300, "pods_running": 2, "pods_pending": 0,
                     "nodes_ready": 1, "nodes_total": 1,
                 },
-                "/v1/monitoring/workloads": {"source": "prometheus", "items": [WORKLOAD]},
-                "/v1/recommendations/live": {"source": "prometheus", "generated_at": STAMP, "items": [CANDIDATE]},
+                "/v1/monitoring/workloads": {"source": "kubernetes", "metrics_source": "metrics-server", "items": [WORKLOAD]},
+                "/v1/recommendations/live": {"source": "kubernetes", "metrics_source": "metrics-server", "generated_at": STAMP, "items": [CANDIDATE]},
             }
             raw = json.dumps(payloads[path]).encode()
             self.send_response(200)

@@ -20,8 +20,8 @@ def test_ai_analysis_endpoint_uses_fresh_deterministic_evidence(monkeypatch):
         return [{
             "namespace": "payments",
             "pod": "checkout-7d9c",
-            "cpu_p95_millicores": 250.0,
-            "memory_p95_mib": 430.0,
+            "cpu_millicores": 250.0,
+            "memory_mib": 430.0,
             "metrics_age_seconds": 30.0,
             "cpu_request_millicores": 500.0,
             "memory_request_mib": 768.0,
@@ -30,7 +30,7 @@ def test_ai_analysis_endpoint_uses_fresh_deterministic_evidence(monkeypatch):
         }]
 
     monkeypatch.setattr(routes, "workloads", fake_workloads)
-    monkeypatch.setattr(routes, "prometheus", lambda _cluster_id: object())
+    monkeypatch.setattr(routes, "kubernetes", lambda _cluster_id: object())
     monkeypatch.setattr(routes, "llm_client", lambda: FakeLLM())
 
     body = routes.AIAnalysisRequest(
@@ -51,7 +51,7 @@ def test_ai_analysis_endpoint_rejects_unknown_workload(monkeypatch):
         return []
 
     monkeypatch.setattr(routes, "workloads", fake_workloads)
-    monkeypatch.setattr(routes, "prometheus", lambda _cluster_id: object())
+    monkeypatch.setattr(routes, "kubernetes", lambda _cluster_id: object())
 
     body = routes.AIAnalysisRequest(cluster_id="cluster-1", namespace="payments", workload="missing")
     result = asyncio.run(_call_and_capture(routes.analyze_recommendation, body))

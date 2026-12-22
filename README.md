@@ -11,7 +11,6 @@
   <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React 19">
   <img src="https://img.shields.io/badge/TypeScript-5.7-3178C6?logo=typescript&logoColor=white" alt="TypeScript 5.7">
   <img src="https://img.shields.io/badge/Kubernetes-326CE5?logo=kubernetes&logoColor=white" alt="Kubernetes">
-  <img src="https://img.shields.io/badge/Prometheus-E6522C?logo=prometheus&logoColor=white" alt="Prometheus">
   <img src="https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white" alt="Docker">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="Apache License 2.0"></a>
 </p>
@@ -19,13 +18,13 @@
 ## Features
 - FastAPI service and health endpoint
 - Typed workload metrics input
-- Deterministic P95-based CPU/memory recommendation
+- Deterministic current-usage CPU/memory recommendation
 - Guardrails and fail-closed handling for stale metrics, SLO breaches, and OOM events
-- Read-only Prometheus HTTP client and live multi-cluster telemetry API
-- Dashboard-managed monitoring clusters with Prometheus URL/token test and status cards
+- Read-only Kubernetes API and metrics-server client with live multi-cluster telemetry API
+- Dashboard-managed Kubernetes clusters with kubeconfig import/paste and connection test
 - OIDC Authorization Code + PKCE frontend and JWT/JWKS verification
 - Server-side viewer/operator/admin role enforcement
-- P95-based live recommendations and cluster-bound approval/audit workflow with fresh-evidence revalidation
+- Current-usage live recommendations and cluster-bound approval/audit workflow with fresh-evidence revalidation
 - Policies capabilities from the API, explicit missing integrations, and paginated approval/audit history
 - System-aware Light/Dark appearance with manual override
 - Dynamic tuning deliberately disabled; no Kubernetes write adapter
@@ -34,7 +33,7 @@
 
 ## Architecture
 ```text
-Kubernetes -> Prometheus -> KubePilot API -> Optimizer -> Policy Guardrails
+Kubeconfig -> Kubernetes API + metrics-server -> KubePilot API -> Optimizer -> Policy Guardrails
                                                    |
                                              Recommendation
 Optional LLM: evidence explanation/summarization only; deterministic code remains numeric authority and the LLM is never a Kubernetes writer.
@@ -84,16 +83,15 @@ npm run dev
 
 Open http://localhost:3000. The interface includes a live overview snapshot, current cluster health, workload search, AI recommendations, and policy guardrails. It uses an Apple-inspired visual language with system typography, translucent navigation, restrained colors, and rounded surfaces.
 
-**Data status:** Overview and Workloads use the current read-only Prometheus snapshot when the API returns valid telemetry. Historical utilization, SLO compliance, alert counts, and optimization scores are intentionally not shown because the current API does not expose those series. Recommendations and approval/audit panels use their own live API endpoints when configured; the UI cannot change cluster resources.
+**Data status:** Overview and Workloads use the current read-only Kubernetes API and metrics-server snapshot when the API returns valid telemetry. Historical utilization, P95, SLO compliance, alert counts, and optimization scores are intentionally not shown because metrics-server does not provide those series. Recommendations and approval/audit panels use their own live API endpoints when configured; the UI cannot change cluster resources.
 
-See [web/README.md](web/README.md) for frontend details and [docs/integration.md](docs/integration.md) for Prometheus, OIDC, RBAC, database, approval, audit, and safety configuration.
+See [web/README.md](web/README.md) for frontend details and [docs/integration.md](docs/integration.md) for kubeconfig, Kubernetes API, OIDC, RBAC, database, approval, audit, and safety configuration.
 
-For a laptop dashboard connected to a local k3s server, use the standalone
-[`scripts/install-k3s-monitoring.sh`](scripts/install-k3s-monitoring.sh) installer.
-It checks Kubernetes/Helm compatibility, installs Helm when missing, and provisions
-Prometheus with kube-state-metrics and cAdvisor scraping. Start with
-`sudo bash scripts/install-k3s-monitoring.sh --dry-run` on the server.
-See [the k3s monitoring guide](docs/k3s-monitoring.md) for prerequisites and the SSH tunnel.
+For a laptop dashboard connected to a k3s server, export a kubeconfig from the
+server (or use an administrator-provided kubeconfig), then import or paste it in
+Dashboard → Add cluster. The target cluster must expose the Kubernetes Metrics
+API (`metrics.k8s.io`, normally provided by metrics-server). No Prometheus
+installation or browser-side Kubernetes connection is required.
 
 ## Install Docker Compose on Linux
 
@@ -141,14 +139,14 @@ it with `sudo`.
 
 A native, read-only API connector is available in `plugins/hermes/kubepilot/`. It exposes health, monitoring overview, Pod workloads and deterministic recommendations from a **separately running KubePilot API**; it does not start services or write to Kubernetes.
 
-The plugin also ships a Hermes Dashboard page. After the plugin is installed and enabled, rescan the Dashboard plugin registry; **KubePilot** appears in the Hermes sidebar under **Plugins**. The page shows live Prometheus-backed node, Pod and workload telemetry. Its **Setup** menu separates KubePilot API connectivity from scrape failures and lets an API admin test and save the Prometheus URL and optional bearer token without restarting KubePilot. Tokens are write-only; agent tools and all Kubernetes access remain read-only. See [setup and secret storage](docs/hermes-plugin.md#hermes-dashboard-page).
+The plugin also ships a Hermes Dashboard page. After the plugin is installed and enabled, rescan the Dashboard plugin registry; **KubePilot** appears in the Hermes sidebar under **Plugins**. The page shows live Kubernetes API and metrics-server node, Pod and workload telemetry. KubePilot keeps the kubeconfig server-side; agent tools and all Kubernetes access remain read-only. See [setup and secret storage](docs/hermes-plugin.md#hermes-dashboard-page).
 
 See [Hermes plugin installation and security](docs/hermes-plugin.md) for the explicit local installer, isolated verification, profile-scoped settings/secrets, shared-token authorization, and separately approved enablement. Local installation does not enable the plugin or restart Hermes. The remote subdirectory install command is documented for **after publication**, not for unpushed changes.
 
 ## HolmesGPT integration
 KubePilot can delegate evidence explanation to a separately running HolmesGPT
 server. Holmes owns the upstream LLM credentials and model list; KubePilot only
-sends the server-side Prometheus evidence and keeps deterministic resource
+sends the server-side Kubernetes evidence and keeps deterministic resource
 recommendations authoritative.
 
 ```bash
@@ -169,7 +167,7 @@ environment. The upstream `CODEX_LB_API_KEY` stays in Holmes only.
 - LLMs may explain evidence, not authorize changes.
 - Before any future mutation: scoped RBAC, namespace allowlist, bounds, delta limits, cooldown, approval, audit, canary, SLO verification, and rollback are mandatory.
 
-This scaffold is a development starter, not production-ready. The live telemetry and recommendation APIs require Prometheus and OIDC configuration. Pod-level metrics are not yet mapped to owning Deployments. Approval records do not apply cluster changes; the tuning endpoint remains fail-closed. Review `docs/integration.md` and `docs/` before deployment.
+This scaffold is a development starter, not production-ready. The live telemetry and recommendation APIs require a kubeconfig, metrics-server, and (in production) OIDC configuration. Current usage is not historical P95 and Pod-level metrics are not yet mapped to owning Deployments. Approval records do not apply cluster changes; the tuning endpoint remains fail-closed. Review `docs/integration.md` and `docs/` before deployment.
 
 ## License
 

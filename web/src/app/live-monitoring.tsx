@@ -11,7 +11,7 @@ export default function LiveMonitoring({ data }: { data: MonitoringData }) {
   return (
     <section className="panel live-panel">
       <div className="panel-heading">
-        <div><h2><Activity size={15} /> Live cluster telemetry</h2><p>Prometheus · refresh interval 30 seconds</p></div>
+        <div><h2><Activity size={15} /> Live cluster telemetry</h2><p>Kubernetes API + metrics-server · refresh interval 30 seconds</p></div>
         <div className="live-heading-actions">
           <span className={overview ? "live-state connected" : "live-state"}><i />{overview ? "Connected" : loading ? "Checking" : "Unavailable"}</span>
           <button className="select-button live-refresh" onClick={() => void refresh()} disabled={loading} aria-label="Refresh live telemetry"><RefreshCw size={13} />Refresh</button>
@@ -32,10 +32,10 @@ export default function LiveMonitoring({ data }: { data: MonitoringData }) {
             <span>{item.cpu_millicores?.toFixed(0) ?? "—"}m CPU</span>
             <span>{item.memory_mib?.toFixed(0) ?? "—"} MiB</span>
           </div>)}
-          {!workloads.length && <p className="live-empty">No pod metrics returned. Check kube-state-metrics and cAdvisor scrape targets.</p>}
+          {!workloads.length && <p className="live-empty">No pod metrics returned. Check that metrics-server is installed and serving the Metrics API.</p>}
         </div>
-        <div className="live-foot"><span><i /> Last successful refresh {updated}</span><span>Source: Prometheus HTTP API · read only</span></div>
-      </> : <div className="live-empty"><RefreshCw size={16}/> Waiting for a successful Prometheus response. No telemetry values are displayed until the API returns a valid snapshot.</div>}
+        <div className="live-foot"><span><i /> Last successful refresh {updated}</span><span>Source: Kubernetes API + metrics-server · read only</span></div>
+      </> : <div className="live-empty"><RefreshCw size={16}/> Waiting for a successful Kubernetes response. No telemetry values are displayed until the API returns a valid snapshot.</div>}
     </section>
   );
 }

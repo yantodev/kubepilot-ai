@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Manual server provisioning only. KubePilot never invokes this installer.
 # Sources: https://helm.sh/docs/v3/topics/version_skew/
-# https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack
+# https://github.com/kubernetes-sigs/metrics-server/tree/master/charts/metrics-server
 set -Eeuo pipefail
 umask 077
 
@@ -10,7 +10,7 @@ die() { printf '[KubePilot monitoring] ERROR: %s\n' "$*" >&2; exit 1; }
 
 usage() {
   cat <<'USAGE'
-Install read-only monitoring collectors on a Linux k3s server.
+Install metrics-server on a Linux k3s server for KubePilot's read-only telemetry.
 
   sudo bash scripts/install-k3s-monitoring.sh --dry-run
   sudo bash scripts/install-k3s-monitoring.sh
@@ -20,15 +20,12 @@ or changing Kubernetes. Internet access and cluster read access are required.
 
 Optional environment variables (pass with sudo env NAME=value ...):
   KUBECONFIG                 /etc/rancher/k3s/k3s.yaml (one file)
-  MONITORING_STORAGE_CLASS    local-path
-  MONITORING_STORAGE_SIZE     10Gi
-  MONITORING_RETENTION        3d
-  MONITORING_CHART_VERSION    94.5.0
+  METRICS_SERVER_CHART_VERSION  3.12.2
 
 Requires bash 4+, curl, CA certificates, tar, gzip, sha256sum, python3 3.11+,
 coreutils, and k3s or kubectl. Installs Helm 3 only if Helm is absent.
-An existing incompatible Helm or monitoring release is never overwritten.
-The monitoring release/namespace are both "monitoring". No Grafana/Alertmanager.
+An existing incompatible Helm or metrics-server release is never overwritten.
+The Helm release is "metrics-server" in the existing "kube-system" namespace.
 USAGE
 }
 
@@ -136,49 +133,9 @@ prepare_helm() {
 
 write_values() {
   cat > "$WORK_DIR/values.yaml" <<YAML
-fullnameOverride: monitoring
-grafana:
-  enabled: false
-alertmanager:
-  enabled: false
-kubeEtcd:
-  enabled: false
-kubeControllerManager:
-  enabled: false
-kubeScheduler:
-  enabled: false
-kubeProxy:
-  enabled: false
-defaultRules:
-  rules:
-    etcd: false
-    kubeControllerManager: false
-    kubeSchedulerAlerting: false
-    kubeSchedulerRecording: false
-    kubeProxy: false
-kubeStateMetrics:
-  enabled: true
-nodeExporter:
-  enabled: true
-kubelet:
-  enabled: true
-  serviceMonitor:
-    cAdvisor: true
-    interval: 30s
-prometheus:
-  service:
-    type: ClusterIP
-  prometheusSpec:
-    retention: "$RETENTION"
-    scrapeInterval: 30s
-    storageSpec:
-      volumeClaimTemplate:
-        spec:
-          storageClassName: "$STORAGE_CLASS"
-          accessModes: ["ReadWriteOnce"]
-          resources:
-            requests:
-              storage: "$STORAGE_SIZE"
+fullnameOverride: metrics-server
+args:
+  - --kubelet-preferred-address-types=InternalIP,Hostname,ExternalIP
 YAML
 }
 
@@ -201,15 +158,8 @@ main() {
   done
   (( BASH_VERSINFO[0] >= 4 )) || die "Bash 4 atau lebih baru diperlukan."
   KUBE_CONFIG="${KUBECONFIG:-/etc/rancher/k3s/k3s.yaml}"
-  STORAGE_CLASS="${MONITORING_STORAGE_CLASS:-local-path}"
-  STORAGE_SIZE="${MONITORING_STORAGE_SIZE:-10Gi}"
-  RETENTION="${MONITORING_RETENTION:-3d}"
-  CHART_VERSION="${MONITORING_CHART_VERSION:-94.5.0}"
-  [[ ${#STORAGE_CLASS} -le 253 && "$STORAGE_CLASS" =~ ^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$ ]] \
-    || die "MONITORING_STORAGE_CLASS tidak valid."
-  [[ "$STORAGE_SIZE" =~ ^[1-9][0-9]*(Mi|Gi|Ti)$ ]] || die "MONITORING_STORAGE_SIZE harus positif, contoh 10Gi."
-  [[ "$RETENTION" =~ ^[1-9][0-9]*(h|d|w)$ ]] || die "MONITORING_RETENTION harus positif, contoh 3d."
-  [[ "$CHART_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "MONITORING_CHART_VERSION harus versi stabil."
+  CHART_VERSION="${METRICS_SERVER_CHART_VERSION:-3.12.2}"
+  [[ "$CHART_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "METRICS_SERVER_CHART_VERSION harus versi stabil."
   platform=$(uname -s)
   [[ "$platform" == Linux ]] || die "Installer khusus server Linux k3s."
   case "$(uname -m)" in
@@ -238,9 +188,7 @@ main() {
     || die "Versi Kubernetes hilang, tidak valid, atau prerelease."
   KUBE_MINOR=$((10#${BASH_REMATCH[1]}))
   (( KUBE_MINOR >= 25 )) || die "Konfigurasi ini membutuhkan Kubernetes >=1.25. Upgrade k3s terlebih dahulu."
-  "${KUBECTL[@]}" get storageclass "$STORAGE_CLASS" --output name --request-timeout=15s \
-    >/dev/null || die "StorageClass $STORAGE_CLASS tidak tersedia; pilih MONITORING_STORAGE_CLASS yang benar."
-  log "Server: $platform/$ARCH; Kubernetes $KUBE_VERSION; storage $STORAGE_CLASS ($STORAGE_SIZE)."
+  log "Server: $platform/$ARCH; Kubernetes $KUBE_VERSION; metrics-server chart $CHART_VERSION."
   WORK_DIR=$(mktemp -d /tmp/kubepilot-monitoring.XXXXXXXX)
   touch "$WORK_DIR/.installer-owned"
   trap cleanup EXIT
@@ -248,27 +196,27 @@ main() {
   export HELM_CACHE_HOME="$WORK_DIR/cache" HELM_CONFIG_HOME="$WORK_DIR/config" HELM_DATA_HOME="$WORK_DIR/data"
   INSTALL_HELM=false
   prepare_helm
-  log "Helm $HELM_VERSION kompatibel; chart kube-prometheus-stack $CHART_VERSION."
-  releases=$("$HELM_BIN" list --kubeconfig "$KUBE_CONFIG" --namespace monitoring --all \
-    --filter '^monitoring$' --output json)
+  log "Helm $HELM_VERSION kompatibel; metrics-server chart $CHART_VERSION."
+  releases=$("$HELM_BIN" list --kubeconfig "$KUBE_CONFIG" --namespace kube-system --all \
+    --filter '^metrics-server$' --output json)
   printf '%s' "$releases" | python3 -c '
 import json, sys
 rows = json.load(sys.stdin)
 if not isinstance(rows, list):
     sys.exit("Respons daftar rilis Helm tidak valid.")
 if rows:
-    sys.exit("Rilis monitoring sudah ada; konfigurasi dan data tidak ditimpa.")
+    sys.exit("Rilis metrics-server sudah ada; konfigurasi dan data tidak ditimpa.")
 '
   write_values
-  "$HELM_BIN" pull kube-prometheus-stack --repo https://prometheus-community.github.io/helm-charts \
+  "$HELM_BIN" pull metrics-server --repo https://kubernetes-sigs.github.io/metrics-server/ \
     --version "$CHART_VERSION" --destination "$WORK_DIR"
-  chart="$WORK_DIR/kube-prometheus-stack-$CHART_VERSION.tgz"
-  "$HELM_BIN" template monitoring "$chart" --namespace monitoring \
+  chart="$WORK_DIR/metrics-server-$CHART_VERSION.tgz"
+  "$HELM_BIN" template metrics-server "$chart" --namespace kube-system \
     --kube-version "${KUBE_VERSION%%+*}" --values "$WORK_DIR/values.yaml" \
     --include-crds > "$WORK_DIR/rendered.yaml"
   if [[ "$DRY_RUN" == true ]]; then
     log "DRY RUN berhasil: chart dapat dirender untuk versi server; Helm host dan Kubernetes tidak diubah."
-    log "Pemeriksaan ini belum membuktikan penjadwalan Pod, provisioning storage, atau scrape metrik."
+    log "Pemeriksaan ini belum membuktikan penjadwalan Pod atau penyajian metrics.k8s.io."
     return
   fi
   if [[ "$INSTALL_HELM" == true ]]; then
@@ -279,16 +227,12 @@ if rows:
     log "Helm $HELM_VERSION dipasang ke $HELM_BIN."
   fi
   # Deliberately manual: neither the API, LLM nor agent connector calls this.
-  "$HELM_BIN" install monitoring "$chart" --kubeconfig "$KUBE_CONFIG" \
-    --namespace monitoring --create-namespace --values "$WORK_DIR/values.yaml" \
+  "$HELM_BIN" install metrics-server "$chart" --kubeconfig "$KUBE_CONFIG" \
+    --namespace kube-system --values "$WORK_DIR/values.yaml" \
     --wait --atomic --timeout 10m
-  "${KUBECTL[@]}" get pods,pvc --namespace monitoring --request-timeout=15s
-  log "Monitoring terpasang. Buka port-forward pada server:"
-  printf 'sudo '
-  printf '%q ' "${KUBECTL[@]}" --namespace monitoring port-forward svc/monitoring-prometheus 9090:9090 --address 127.0.0.1
-  printf '\n'
-  log "Di laptop: ssh -N -L 127.0.0.1:9090:127.0.0.1:9090 USER@IP_SERVER"
-  log "KubePilot .env: PROMETHEUS_URL=http://127.0.0.1:9090"
+  "${KUBECTL[@]}" get deployment,apiservice,pods --namespace kube-system \
+    --selector 'k8s-app=metrics-server' --request-timeout=15s
+  log "metrics-server terpasang. KubePilot dapat mengakses metrics.k8s.io melalui kubeconfig."
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then

@@ -29,7 +29,7 @@ load_env_files() {
   if [[ ! -f "$ROOT_DIR/.env" ]]; then
     [[ -f "$ROOT_DIR/.env.example" ]] || die ".env.example not found."
     cp "$ROOT_DIR/.env.example" "$ROOT_DIR/.env"
-    log "Created .env from .env.example. Review PROMETHEUS_URL and other settings."
+    log "Created .env from .env.example. Set KUBECONFIG_ENCRYPTION_KEY before adding a cluster."
   fi
 
   if [[ ! -f "$ROOT_DIR/web/.env.local" ]]; then

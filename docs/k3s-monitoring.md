@@ -1,123 +1,69 @@
-# Install monitoring on a k3s server
+# Install metrics-server on a k3s server
 
-Run `scripts/install-k3s-monitoring.sh` manually on the Linux server running k3s.
-The script is standalone: copying this one file to the server is sufficient.
-It is not called by KubePilot, an LLM, or the Hermes connector.
+KubePilot reads cluster state from the Kubernetes API and current resource usage
+from `metrics.k8s.io`, normally served by metrics-server. The installer is a
+standalone manual provisioning helper; KubePilot, HolmesGPT, and Hermes never
+invoke it.
 
 ## Requirements
 
 - Linux amd64, arm64, or armv7; Bash 4+ and Python 3.11+.
 - `curl`, CA certificates, `tar`, `gzip`, `sha256sum`, and standard coreutils.
-- Running k3s with Kubernetes 1.25+, a usable StorageClass, and available node/disk capacity.
-- Administrator access to install Helm and the monitoring chart's CRDs, RBAC, and collectors.
-- HTTPS access to `raw.githubusercontent.com`, `api.github.com`, `get.helm.sh`,
-  `prometheus-community.github.io`, GitHub chart release downloads, and container registries.
+- k3s/Kubernetes 1.25+ with a readable kubeconfig and administrator access.
+- HTTPS access to the Helm compatibility metadata, `get.helm.sh`, and
+  `kubernetes-sigs.github.io`.
 
-The script uses `/etc/rancher/k3s/k3s.yaml` without copying or printing credentials.
-Set `KUBECONFIG` explicitly for another single kubeconfig file.
+The default kubeconfig is `/etc/rancher/k3s/k3s.yaml`. Set `KUBECONFIG` when a
+different file should be used. The installer does not print or copy credentials.
 
-## Run
-
-From the repository on the server:
+## Install
 
 ```bash
 sudo bash scripts/install-k3s-monitoring.sh --dry-run
 sudo bash scripts/install-k3s-monitoring.sh
 ```
 
-Or copy the standalone file from the laptop:
+The default metrics-server chart is `3.12.2`. Select another pinned version
+with `METRICS_SERVER_CHART_VERSION=...`. An existing `metrics-server` Helm
+release in `kube-system` is never overwritten. `--dry-run` verifies Kubernetes
+access, Helm compatibility, and chart rendering without changing the host or
+cluster.
+
+If Helm is absent, the installer selects a compatible Helm 3 release from the
+official version-skew policy, verifies its SHA-256, and installs it only after
+all preflight checks pass. Existing incompatible Helm binaries are refused.
+
+After installation, verify the API service and metrics:
 
 ```bash
-scp scripts/install-k3s-monitoring.sh USER@IP_SERVER:/tmp/install-k3s-monitoring.sh
-ssh -t USER@IP_SERVER 'sudo bash /tmp/install-k3s-monitoring.sh --dry-run'
-ssh -t USER@IP_SERVER 'sudo bash /tmp/install-k3s-monitoring.sh'
+sudo k3s kubectl -n kube-system get deployment,apiservice,pods \
+  -l k8s-app=metrics-server
+sudo k3s kubectl get --raw=/apis/metrics.k8s.io/v1beta1/nodes
+sudo k3s kubectl top nodes
+sudo k3s kubectl top pods --all-namespaces
 ```
 
-`--dry-run` checks cluster access, Kubernetes version, StorageClass existence,
-Helm compatibility, and chart rendering. If Helm is missing, it downloads a
-verified binary into a private temporary directory and removes it on exit.
-It does not install a host binary or mutate Kubernetes. Rendering does not prove
-Pod scheduling, storage provisioning, metric availability, or RBAC authorization
-for the eventual installation.
+## Connect KubePilot
 
-If Helm is missing, the installer selects a Helm 3 minor from the official
-compatibility table, chooses its highest stable patch tag, checks that tag's
-Kubernetes client dependency against the documented `n..n-3` range, and verifies
-the binary's SHA-256 before execution. It installs Helm in `/usr/local/bin/helm`
-only after preflight succeeds. Existing compatible Helm 3 is reused. Incompatible
-or unsupported existing Helm (including Helm 4) is refused without replacement.
-An empty, changed, or unreachable compatibility source stops installation.
-Compatibility does not imply that historical Helm/Kubernetes releases still
-receive security fixes; upgrade old k3s installations when possible.
+KubePilot does not need a Prometheus URL, port-forward, SSH tunnel, or a
+Prometheus token. In the web application's **Clusters** menu, import or paste
+the kubeconfig that can reach the k3s API. The API encrypts it at rest and uses
+it server-side for read-only requests. The selected kubeconfig must authorize
+`/version`, core node/Pod reads, and the `metrics.k8s.io` node/Pod resources.
 
-The chart is pinned to `kube-prometheus-stack` **94.5.0**. An existing Helm release
-named `monitoring` in namespace `monitoring` is refused, so rerunning this script
-cannot silently upgrade or overwrite its configuration. If another monitoring
-stack already exists, use its Prometheus rather than provisioning a duplicate.
+If KubePilot runs on a laptop, use a kubeconfig whose `server` address is
+reachable from that laptop (for example, the server's private IP or a protected
+HTTPS endpoint). Do not put the kubeconfig or bearer token in `NEXT_PUBLIC_*`
+variables.
 
-Defaults are `local-path`, a `10Gi` Prometheus PVC, `3d` retention, and a `30s`
-scrape interval. Adjust storage and retention to the server's actual capacity:
-
-```bash
-sudo env MONITORING_STORAGE_CLASS=local-path \
-  MONITORING_STORAGE_SIZE=20Gi MONITORING_RETENTION=7d \
-  bash scripts/install-k3s-monitoring.sh --dry-run
-```
-
-Use the same environment overrides when running without `--dry-run`.
-`MONITORING_CHART_VERSION` may select another stable chart version; its declared
-Kubernetes compatibility is checked by Helm rendering. No claim is made that an
-arbitrary historical chart remains compatible with all KubePilot queries.
-
-The script installs Prometheus, kube-state-metrics, node-exporter, and kubelet/cAdvisor
-scraping. Prometheus uses a ClusterIP Service. Grafana, Alertmanager, and the default
-etcd/controller-manager/scheduler/proxy scrape targets are disabled. This is workload
-and node monitoring, without alert notifications or complete k3s control-plane monitoring.
-Collectors receive Kubernetes read permissions; KubePilot receives no Kubernetes credentials.
-
-Helm installs with `--wait --atomic --timeout 10m`. Installation failure is reported
-as failure, and Helm attempts to remove the failed release. Helm's atomic cleanup
-does not roll back CRDs and must not be treated as a complete cluster rollback.
-The script does not delete existing releases, namespaces, or PVCs.
-
-## Connect the laptop
-
-Keep a terminal open on the server:
-
-```bash
-sudo k3s kubectl -n monitoring port-forward \
-  svc/monitoring-prometheus 9090:9090 --address 127.0.0.1
-```
-
-In another terminal on the laptop:
-
-```bash
-ssh -N -o ExitOnForwardFailure=yes \
-  -L 127.0.0.1:9090:127.0.0.1:9090 USER@IP_SERVER
-```
-
-Set `PROMETHEUS_URL=http://127.0.0.1:9090` in the laptop's KubePilot `.env`, then
-run `bash scripts/dev.sh restart`. The server port-forward and SSH tunnel both
-need to remain active. Prometheus is available at `http://127.0.0.1:9090`.
-
-Verify these queries return series in Prometheus:
-
-```promql
-count(kube_node_info)
-count(kube_pod_status_phase)
-count(container_cpu_usage_seconds_total{container!="",image!=""})
-count(container_memory_working_set_bytes{container!="",image!=""})
-```
-
-Verify `/v1/monitoring/overview` and `/v1/monitoring/workloads` on the local KubePilot
-API, then open the dashboard's **Live cluster telemetry** panel. Overview and
-Workloads show only the current Prometheus snapshot; historical cards are omitted
-until their API series exist. Installation readiness alone does not prove successful
-metric scraping, and P95 recommendations initially have less than 24 hours of history.
+metrics-server exposes current usage samples, not historical Prometheus series.
+KubePilot therefore omits P95, historical OOM counts, CPU throttling history,
+alerts, and SLO trends. Resource recommendations are based on the current
+snapshot and must be reviewed against peak traffic and capacity.
 
 ## Official references
 
 - [Helm 3 version support policy](https://helm.sh/docs/v3/topics/version_skew/)
-- [Official Helm installer and checksum handling](https://github.com/helm/helm/blob/main/scripts/get-helm-3)
 - [k3s cluster access](https://docs.k3s.io/cluster-access)
-- [Pinned monitoring chart](https://github.com/prometheus-community/helm-charts/tree/kube-prometheus-stack-94.5.0/charts/kube-prometheus-stack)
+- [metrics-server](https://github.com/kubernetes-sigs/metrics-server)
+- [metrics-server Helm chart](https://github.com/kubernetes-sigs/metrics-server/tree/master/charts/metrics-server)

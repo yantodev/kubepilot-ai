@@ -25,16 +25,17 @@ def governance_env(tmp_path, monkeypatch):
     monkeypatch.setattr(cluster_config, "SessionLocal", sessions)
     with sessions() as db:
         db.add_all([
-            store.Cluster(id="cluster-a", name="Alpha", prometheus_url="http://metrics.test", created_by="test"),
-            store.Cluster(id="cluster-b", name="Beta", prometheus_url="http://metrics.test", created_by="test"),
+            store.Cluster(id="cluster-a", name="Alpha", kubeconfig_ciphertext="ciphertext", kube_context="production", created_by="test"),
+            store.Cluster(id="cluster-b", name="Beta", kubeconfig_ciphertext="ciphertext", kube_context="production", created_by="test"),
         ])
         db.commit()
     settings = Settings(_env_file=None)
     monkeypatch.setattr("kubepilot.core.config.get_settings", lambda: settings)
     monkeypatch.setattr(evidence, "get_settings", lambda: settings)
+    monkeypatch.setattr(evidence, "cluster_client", lambda _cluster, _timeout: object())
     monkeypatch.setattr(status, "get_settings", lambda: settings)
-    telemetry = [{"namespace": "demo", "pod": "api", "cpu_p95_millicores": 100,
-                  "memory_p95_mib": 100, "metrics_age_seconds": 10, "oom_count_24h": 0}]
+    telemetry = [{"namespace": "demo", "pod": "api", "cpu_millicores": 100,
+                  "memory_mib": 100, "metrics_age_seconds": 10, "oom_count_24h": 0}]
 
     async def workloads(_client, **_kwargs):
         return telemetry
@@ -67,8 +68,8 @@ def test_cluster_proposal_uses_server_evidence_and_persists_cluster(governance_e
     from kubepilot.observability import monitoring
 
     async def telemetry(_client, **_kwargs):
-        return [{"namespace": "demo", "pod": "api", "cpu_p95_millicores": 100,
-                 "memory_p95_mib": 100, "metrics_age_seconds": 10, "oom_count_24h": 0}]
+        return [{"namespace": "demo", "pod": "api", "cpu_millicores": 100,
+                 "memory_mib": 100, "metrics_age_seconds": 10, "oom_count_24h": 0}]
 
     monkeypatch.setattr(monitoring, "workloads", telemetry)
     response = governance_env.client.post(
@@ -79,7 +80,7 @@ def test_cluster_proposal_uses_server_evidence_and_persists_cluster(governance_e
     assert item["cluster_id"] == "cluster-a"
     assert item["cluster_name"] == "Alpha"
     assert "Reviewed evidence" not in item["rationale"]
-    assert "P95" in item["rationale"]
+    assert "current usage" in item["rationale"]
     listed = governance_env.client.get("/v1/governance/change-requests").json()["items"]
     assert listed[0]["id"] == item["id"]
     assert listed[0]["cluster_id"] == "cluster-a"
@@ -214,7 +215,7 @@ def test_extra_proposal_fields_are_rejected(governance_env):
 
 @pytest.mark.parametrize("field,value", [
     ("metrics_age_seconds", 121), ("metrics_age_seconds", None),
-    ("cpu_p95_millicores", float("nan")), ("memory_p95_mib", -1),
+    ("cpu_millicores", float("nan")), ("memory_mib", -1),
     ("oom_count_24h", None), ("oom_count_24h", 1), ("oom_count_24h", 0.5),
     ("slo_breach", True), ("slo_breach", "false"),
 ])
@@ -251,7 +252,7 @@ def test_audit_failure_rolls_back_every_write_path(governance_env, monkeypatch, 
 def test_changed_candidate_requires_resubmission(governance_env):
     env = governance_env
     request_id = create_request(env)
-    env.telemetry[0]["cpu_p95_millicores"] = 200
+    env.telemetry[0]["cpu_millicores"] = 200
     env.actor[0] = Principal("admin-b", frozenset({"admin"}))
     response = env.client.post(f"/v1/governance/change-requests/{request_id}/approve", json={"note": "Reviewed evidence"})
     assert response.status_code == 409
@@ -323,7 +324,7 @@ def test_effective_policy_uses_configured_bounds_and_freshness(governance_env):
     assert response.status_code == 201
 
 
-def test_unreachable_prometheus_does_not_create_request(governance_env, monkeypatch):
+def test_unreachable_kubernetes_does_not_create_request(governance_env, monkeypatch):
     async def unavailable(_client, **_kwargs):
         raise RuntimeError("private transport details")
 
@@ -365,7 +366,7 @@ def test_missing_cluster_never_offers_approval(governance_env):
 def test_configured_maximum_not_a_hidden_schema_constant(governance_env):
     env = governance_env
     env.settings.max_cpu_request_millicores = 16000
-    env.telemetry[0]["cpu_p95_millicores"] = 10000
+    env.telemetry[0]["cpu_millicores"] = 10000
     response = env.client.post("/v1/governance/change-requests", json=proposal(
         cluster_id="cluster-a", cpu_request_millicores=13000,
     ))

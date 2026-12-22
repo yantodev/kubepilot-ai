@@ -1,6 +1,4 @@
 from functools import lru_cache
-from pathlib import Path
-
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -11,15 +9,12 @@ class Settings(BaseSettings):
     app_name: str = "KubePilot AI"
     app_env: str = "development"
     log_level: str = "INFO"
-    prometheus_url: str = "http://localhost:9090"
-    prometheus_timeout_seconds: float = 10.0
+    kubernetes_timeout_seconds: float = 10.0
+    kubeconfig_encryption_key: SecretStr = SecretStr("")
     holmes_api_url: str = "http://127.0.0.1:5050"
     holmes_model: str = "codex-lb"
     holmes_api_key: SecretStr = SecretStr("")
     holmes_timeout_seconds: float = 60.0
-    prometheus_bearer_token: SecretStr = SecretStr("")
-    prometheus_config_file: Path = Path(".run/prometheus.json")
-    prometheus_allowed_hosts: str = ""
     metrics_max_age_seconds: int = Field(default=120, ge=1)
     cpu_safety_factor: float = Field(default=1.30, ge=1.0, le=3.0)
     memory_safety_factor: float = Field(default=1.20, ge=1.0, le=3.0)

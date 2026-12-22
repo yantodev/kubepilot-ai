@@ -8,7 +8,7 @@ const fetch = async (url) => {
   if (url.includes("/policies")) return response({ mode: "recommendation-only", metrics_max_age_seconds: 120, resource_bounds: { min_cpu_request_millicores: 50, max_cpu_request_millicores: 8000, min_memory_request_mib: 64, max_memory_request_mib: 32768 }, controls: [{ id: "slo_source", label: "SLO breach detection", status: "not_configured", detail: "No live SLO source" }] });
   return response({ items: [], total: 0, page: 1, limit: 10, has_more: false });
 };
-const request = (changes = {}) => ({ id: "request-1", cluster_id: "cluster-a", cluster_name: "Alpha", namespace: "demo", workload: "api", cpu_request_millicores: 130, memory_request_mib: 120, rationale: "P95 evidence", status: "pending", requested_by: "operator-a", can_approve: true, can_reject: true, approval_block_reason: null, decided_by: null, decision_note: null, created_at: "2026-12-01T00:00:00", decided_at: null, ...changes });
+const request = (changes = {}) => ({ id: "request-1", cluster_id: "cluster-a", cluster_name: "Alpha", namespace: "demo", workload: "api", cpu_request_millicores: 130, memory_request_mib: 120, rationale: "Current usage evidence", status: "pending", requested_by: "operator-a", can_approve: true, can_reject: true, approval_block_reason: null, decided_by: null, decision_note: null, created_at: "2026-12-01T00:00:00", decided_at: null, ...changes });
 const pageOf = (items, changes = {}) => ({ items, total: items.length, page: 1, limit: 10, has_more: false, ...changes });
 (async () => {
   const ui = mount("web/src/app/governance-panel.tsx", fetch, { clusterId: "cluster-a" });
@@ -37,7 +37,7 @@ const pageOf = (items, changes = {}) => ({ items, total: items.length, page: 1, 
   await approval.flush();
   assert.equal(approval.button("Approve").props.disabled, true);
   assert(approval.text().includes("Requester cannot approve"));
-  assert(approval.text().includes("P95 evidence"));
+  assert(approval.text().includes("Current usage evidence"));
   approval.all().find(node => node.type === "input").props.onChange({ target: { value: "   " } });
   await approval.flush();
   assert.equal(approval.button("Reject").props.disabled, true);
@@ -52,7 +52,7 @@ const pageOf = (items, changes = {}) => ({ items, total: items.length, page: 1, 
   assert(!approval.text().includes("[object Object]"));
   approval.button("Next requests").props.onClick(); await approval.flush();
   denied = true; approval.button("Refresh").props.onClick(); await approval.flush();
-  assert(!approval.text().includes("P95 evidence"), "Expired session clears old requests");
+  assert(!approval.text().includes("Current usage evidence"), "Expired session clears old requests");
   assert(!approval.text().includes("Administrator"), "Expired session clears privileged role");
   approval.unmount();
   console.log("PASS permission hints, trimmed notes, duplicate action protection, validation errors, and expired session");
@@ -82,7 +82,7 @@ const pageOf = (items, changes = {}) => ({ items, total: items.length, page: 1, 
   }, { clusterId: "cluster-a" });
   await expired.flush(); forbidden = true; expired.button("Refresh").props.onClick(); await expired.flush();
   assert(!expired.text().includes("Administrator"), "Queue access denial must invalidate the previously verified role");
-  assert(!expired.text().includes("P95 evidence"));
+  assert(!expired.text().includes("Current usage evidence"));
   expired.unmount();
   console.log("PASS access denial invalidates privileged state");
 

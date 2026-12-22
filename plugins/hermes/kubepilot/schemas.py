@@ -26,7 +26,7 @@ def _schema(operation: str, description: str, *, listing: bool = False) -> dict:
 
 
 SCHEMAS = {
-    "health": _schema("health", "Check KubePilot API availability, not cluster or Prometheus health."),
+    "health": _schema("health", "Check KubePilot API availability, not Kubernetes or metrics-server health."),
     "overview": _schema("overview", "Read KubePilot cluster metrics with their source and observation time; no Kubernetes changes."),
     "workloads": _schema("workloads", "Read bounded KubePilot Pod metrics; preserve missing/stale evidence, not Deployment ownership.", listing=True),
     "recommendations": _schema("recommendations", "Read deterministic recommendation-only resource candidates; preserve investigation flags. Requires operator/admin API role. Never apply changes.", listing=True),

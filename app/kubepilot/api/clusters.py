@@ -1,17 +1,25 @@
-"""Database-backed Prometheus targets managed from the dashboard."""
+"""Database-backed kubeconfig targets managed from the dashboard."""
 
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from sqlalchemy import select
 
 from kubepilot.audit.store import Cluster, SessionLocal
-from kubepilot.core.cluster_config import cluster_prometheus_client, validate_prometheus_url
+from kubepilot.core.cluster_config import cluster_client
 from kubepilot.core.config import get_settings
+from kubepilot.core.kubernetes import (
+    ConfigurationUnavailable,
+    KubeconfigError,
+    KubernetesClient,
+    encrypt_kubeconfig,
+    parse_kubeconfig,
+)
 from kubepilot.security.auth import Principal, require_roles
 
 router = APIRouter(prefix="/v1/clusters", tags=["clusters"])
+MAX_KUBECONFIG_BYTES = 128 * 1024
 
 
 class ClusterCreate(BaseModel):
@@ -19,8 +27,7 @@ class ClusterCreate(BaseModel):
 
     name: str = Field(min_length=1, max_length=120)
     description: str = Field(default="", max_length=500)
-    prometheus_url: str = Field(min_length=1, max_length=2048)
-    prometheus_token: SecretStr | None = None
+    kubeconfig: str = Field(min_length=1, max_length=MAX_KUBECONFIG_BYTES)
     enabled: bool = True
 
 
@@ -29,17 +36,15 @@ class ClusterUpdate(BaseModel):
 
     name: str | None = Field(default=None, min_length=1, max_length=120)
     description: str | None = Field(default=None, max_length=500)
-    prometheus_url: str | None = Field(default=None, min_length=1, max_length=2048)
-    prometheus_token: SecretStr | None = None
-    clear_token: bool = False
+    kubeconfig: str | None = Field(default=None, min_length=1, max_length=MAX_KUBECONFIG_BYTES)
+    clear_kubeconfig: StrictBool = False
     enabled: bool | None = None
 
 
 class ClusterConnectionTest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    prometheus_url: str = Field(min_length=1, max_length=2048)
-    prometheus_token: SecretStr | None = None
+    kubeconfig: str = Field(min_length=1, max_length=MAX_KUBECONFIG_BYTES)
 
 
 def _safe_cluster(row: Cluster) -> dict:
@@ -47,8 +52,8 @@ def _safe_cluster(row: Cluster) -> dict:
         "id": row.id,
         "name": row.name,
         "description": row.description,
-        "prometheus_url": row.prometheus_url,
-        "token_configured": bool(row.prometheus_token),
+        "kube_context": row.kube_context,
+        "kubeconfig_configured": bool(row.kubeconfig_ciphertext),
         "enabled": row.enabled,
         "status": row.status,
         "status_message": row.status_message,
@@ -58,11 +63,16 @@ def _safe_cluster(row: Cluster) -> dict:
     }
 
 
-def _validated_url(value: str) -> str:
+def _validated_kubeconfig(raw: str):
     try:
-        return validate_prometheus_url(value)
-    except ValueError as exc:
+        return parse_kubeconfig(raw)
+    except KubeconfigError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+async def _test_client(client: KubernetesClient) -> None:
+    await client.version()
+    await client.node_metrics()
 
 
 @router.get("")
@@ -76,14 +86,20 @@ def list_clusters(
 
 @router.post("", status_code=201)
 def create_cluster(body: ClusterCreate, user: Principal = Depends(require_roles("admin"))):
-    url = _validated_url(body.prometheus_url)
-    token = body.prometheus_token.get_secret_value() if body.prometheus_token is not None else None
+    connection = _validated_kubeconfig(body.kubeconfig)
+    try:
+        ciphertext = encrypt_kubeconfig(body.kubeconfig)
+    except ConfigurationUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from None
     with SessionLocal() as db:
         row = Cluster(
             name=body.name.strip(),
             description=body.description.strip(),
-            prometheus_url=url,
-            prometheus_token=token or None,
+            # Keep additive upgrades compatible with databases created before
+            # kubeconfig support, where this legacy column was NOT NULL.
+            prometheus_url="",
+            kubeconfig_ciphertext=ciphertext,
+            kube_context=connection.context_name,
             enabled=body.enabled,
             created_by=user.subject,
         )
@@ -99,23 +115,32 @@ def update_cluster(
     body: ClusterUpdate,
     user: Principal = Depends(require_roles("admin")),
 ):
+    del user
     with SessionLocal() as db:
         row = db.get(Cluster, cluster_id)
         if row is None:
-            raise HTTPException(status_code=404, detail="Monitoring cluster not found")
-        target = _validated_url(body.prometheus_url) if body.prometheus_url is not None else row.prometheus_url
-        supplied = body.prometheus_token.get_secret_value() if body.prometheus_token is not None else ""
-        if target != row.prometheus_url and row.prometheus_token and not supplied and not body.clear_token:
-            raise HTTPException(status_code=422, detail="Changing the target requires a new token or clear_token=true")
+            raise HTTPException(status_code=404, detail="Kubernetes cluster not found")
+        if body.clear_kubeconfig and body.kubeconfig is not None:
+            raise HTTPException(status_code=422, detail="Choose either a replacement kubeconfig or removal")
+        ciphertext = None
+        context_name = row.kube_context
+        if body.kubeconfig is not None:
+            connection = _validated_kubeconfig(body.kubeconfig)
+            try:
+                ciphertext = encrypt_kubeconfig(body.kubeconfig)
+            except ConfigurationUnavailable as exc:
+                raise HTTPException(status_code=503, detail=str(exc)) from None
+            context_name = connection.context_name
         if body.name is not None:
             row.name = body.name.strip()
         if body.description is not None:
             row.description = body.description.strip()
-        row.prometheus_url = target
-        if body.clear_token:
-            row.prometheus_token = None
-        elif body.prometheus_token is not None and supplied:
-            row.prometheus_token = supplied
+        if body.clear_kubeconfig:
+            row.kubeconfig_ciphertext = None
+            row.kube_context = None
+        elif ciphertext is not None:
+            row.kubeconfig_ciphertext = ciphertext
+            row.kube_context = context_name
         if body.enabled is not None:
             row.enabled = body.enabled
         row.status = "unknown"
@@ -131,7 +156,7 @@ def delete_cluster(cluster_id: str, _user: Principal = Depends(require_roles("ad
     with SessionLocal() as db:
         row = db.get(Cluster, cluster_id)
         if row is None:
-            raise HTTPException(status_code=404, detail="Monitoring cluster not found")
+            raise HTTPException(status_code=404, detail="Kubernetes cluster not found")
         db.delete(row)
         db.commit()
     return Response(status_code=204)
@@ -142,23 +167,15 @@ async def test_unsaved_cluster(
     body: ClusterConnectionTest,
     _user: Principal = Depends(require_roles("admin")),
 ):
-    url = _validated_url(body.prometheus_url)
-    token = body.prometheus_token.get_secret_value() if body.prometheus_token is not None else ""
-    client = cluster_prometheus_client(
-        Cluster(prometheus_url=url, prometheus_token=token),
-        get_settings().prometheus_timeout_seconds,
-    )
+    connection = _validated_kubeconfig(body.kubeconfig)
     try:
-        payload = await client.query("vector(1)")
-        rows = payload.get("result")
-        if payload.get("resultType") != "vector" or not isinstance(rows, list) or len(rows) != 1:
-            raise ValueError("Unexpected query result")
+        await _test_client(KubernetesClient(connection, get_settings().kubernetes_timeout_seconds))
     except Exception:
         raise HTTPException(
             status_code=503,
-            detail="Prometheus connection failed; check URL, bearer token, TLS and network access",
+            detail="Kubernetes API or metrics-server connection failed; check kubeconfig, TLS and network access",
         ) from None
-    return {"status": "connected", "message": "Prometheus query API is reachable"}
+    return {"status": "connected", "message": "Kubernetes API and metrics-server are reachable"}
 
 
 @router.post("/{cluster_id}/test")
@@ -169,24 +186,20 @@ async def test_saved_cluster(
     with SessionLocal() as db:
         row = db.get(Cluster, cluster_id)
         if row is None:
-            raise HTTPException(status_code=404, detail="Monitoring cluster not found")
-        client = cluster_prometheus_client(row, get_settings().prometheus_timeout_seconds)
+            raise HTTPException(status_code=404, detail="Kubernetes cluster not found")
         try:
-            payload = await client.query("vector(1)")
-            rows = payload.get("result")
-            if payload.get("resultType") != "vector" or not isinstance(rows, list) or len(rows) != 1:
-                raise ValueError("Unexpected query result")
+            await _test_client(cluster_client(row, get_settings().kubernetes_timeout_seconds))
         except Exception:
             row.status = "unavailable"
-            row.status_message = "Prometheus query failed"
+            row.status_message = "Kubernetes API or metrics-server unavailable"
             row.last_checked_at = datetime.now(timezone.utc)
             db.commit()
             raise HTTPException(
                 status_code=503,
-                detail="Prometheus connection failed; check URL, bearer token, TLS and network access",
+                detail="Kubernetes API or metrics-server connection failed; check kubeconfig, TLS and network access",
             ) from None
         row.status = "healthy"
-        row.status_message = "Prometheus query API reachable"
+        row.status_message = "Kubernetes API and metrics-server reachable"
         row.last_checked_at = datetime.now(timezone.utc)
         db.commit()
         db.refresh(row)

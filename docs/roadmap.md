@@ -1,14 +1,14 @@
 # Roadmap
 
 ## Phase 1: Observability
-- [ ] Prometheus connectivity and freshness checks
-- [ ] kube-state-metrics and cAdvisor coverage
+- [x] Kubernetes API and metrics-server connectivity and freshness checks
+- [x] Current node and Pod metrics coverage through metrics-server
 - [ ] OpenTelemetry traces and application instrumentation
 - [ ] Golden Signals dashboards
 
 ## Phase 2: Recommendation engine
 - [x] Typed workload metric schema
-- [x] Deterministic P95 candidate calculation
+- [x] Deterministic current-usage candidate calculation
 - [x] Absolute bounds guardrails
 - [x] API and unit tests
 - [ ] Compare recommendations to current live requests

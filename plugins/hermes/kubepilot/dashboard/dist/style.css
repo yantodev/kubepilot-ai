@@ -67,8 +67,6 @@
 .kp-setup-grid { display: grid; gap: 0.85rem; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 0.85rem; }
 .kp-setup-card { min-width: 0; padding: 1.25rem; }
 .kp-setup-instructions { grid-column: 1; }
-.kp-prometheus-card { grid-column: 2; grid-row: span 2; }
-.kp-prometheus-form { margin-top: 1.25rem; }
 .kp-form-fields { border: 0; display: grid; gap: 1rem; margin: 0; min-width: 0; padding: 0; }
 .kp-form-field { display: grid; gap: 0.5rem; min-width: 0; }
 .kp-form-field > label { font-size: 0.82rem; font-weight: 700; }
@@ -83,7 +81,6 @@
 .kp-field-warning { color: var(--kp-warning); font-size: 0.8rem; line-height: 1.55; margin: 0; }
 .kp-form-actions { display: flex; flex-wrap: wrap; gap: 0.65rem; }
 .kp-form-actions button { min-height: 2.75rem; }
-.kp-prometheus-form button:disabled { cursor: not-allowed; opacity: 0.55; transform: none; }
 .kp-form-feedback { color: var(--kp-muted); font-size: 0.82rem; line-height: 1.55; margin: 1rem 0 0; overflow-wrap: anywhere; }
 .kp-form-feedback:empty { margin: 0; }
 .kp-form-success { color: var(--kp-success); }
@@ -107,6 +104,6 @@
 
 @keyframes kp-spin { to { transform: rotate(360deg); } }
 @media (max-width: 900px) { .kp-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 700px) { .kp-setup-grid { grid-template-columns: 1fr; } .kp-diagnostics, .kp-setup-instructions, .kp-prometheus-card { grid-column: auto; grid-row: auto; } }
+@media (max-width: 700px) { .kp-setup-grid { grid-template-columns: 1fr; } .kp-diagnostics, .kp-setup-instructions { grid-column: auto; grid-row: auto; } }
 @media (max-width: 400px) { .kp-form-actions { flex-direction: column; } .kp-form-actions button { width: 100%; } }
 @media (max-width: 560px) { .kp-page { padding: 0.75rem; } .kp-hero-row { align-items: flex-start; flex-direction: column; } .kp-updated { margin-left: 0; width: 100%; } .kp-metrics { grid-template-columns: 1fr 1fr; } .kp-metric-card { padding: 0.9rem; } .kp-details > div { align-items: flex-start; flex-direction: column; gap: 0.3rem; } .kp-details dd { text-align: left; } .kp-code-value { max-width: 100%; } }

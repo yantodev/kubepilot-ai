@@ -7,8 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from kubepilot.ai.analysis import analyze_evidence
 from kubepilot.ai.client import AIConfigurationError, AIRequestError, HolmesClient
 from kubepilot.core.cluster_config import (
-    NoMonitoringCluster,
-    cluster_prometheus_client,
+    NoKubernetesCluster,
+    cluster_client,
     resolve_cluster,
 )
 from kubepilot.core.config import get_settings
@@ -43,19 +43,19 @@ def llm_client() -> HolmesClient:
         raise HTTPException(status_code=503, detail="LLM analysis is not configured") from exc
 
 
-def prometheus(cluster_id: str | None = None):
+def kubernetes(cluster_id: str | None = None):
     cluster = resolve_cluster(cluster_id)
-    return cluster_prometheus_client(cluster, get_settings().prometheus_timeout_seconds)
+    return cluster_client(cluster, get_settings().kubernetes_timeout_seconds)
 
 
 def _recommendation_from_row(row: dict) -> tuple[WorkloadMetrics, ResourceRecommendation, dict]:
     metrics = WorkloadMetrics(
         namespace=row["namespace"],
         workload=row["pod"],
-        cpu_p95_millicores=max(row["cpu_p95_millicores"], 1),
-        memory_p95_mib=max(row["memory_p95_mib"], 1),
+        cpu_millicores=max(row["cpu_millicores"], 1),
+        memory_mib=max(row["memory_mib"], 1),
         metrics_age_seconds=float(row.get("metrics_age_seconds", 999999)),
-        oom_count_24h=int(row.get("oom_count_24h", 0)),
+        oom_count_24h=(int(row["oom_count_24h"]) if row.get("oom_count_24h") is not None else None),
         cpu_throttling_ratio=(
             float(row["cpu_throttling_ratio"])
             if "cpu_throttling_ratio" in row else None
@@ -126,13 +126,13 @@ async def analyze_recommendation(
     _user=Depends(require_roles("operator", "admin")),
 ):
     try:
-        rows = await workloads(prometheus(body.cluster_id))
-    except NoMonitoringCluster as exc:
-        raise HTTPException(status_code=404, detail="No monitoring cluster is configured") from exc
+        rows = await workloads(kubernetes(body.cluster_id))
+    except NoKubernetesCluster as exc:
+        raise HTTPException(status_code=404, detail="No Kubernetes cluster is configured") from exc
     except HTTPException:
         raise
     except Exception as exc:
-        raise HTTPException(status_code=503, detail="Prometheus metrics unavailable") from exc
+        raise HTTPException(status_code=503, detail="Kubernetes API or metrics-server unavailable") from exc
 
     row = next(
         (
@@ -142,15 +142,15 @@ async def analyze_recommendation(
         None,
     )
     if row is None:
-        raise HTTPException(status_code=404, detail="Workload was not found in the current Prometheus snapshot")
+        raise HTTPException(status_code=404, detail="Workload was not found in the current Kubernetes snapshot")
 
     metrics = WorkloadMetrics(
         namespace=row["namespace"],
         workload=row["pod"],
-        cpu_p95_millicores=max(row["cpu_p95_millicores"], 1),
-        memory_p95_mib=max(row["memory_p95_mib"], 1),
+        cpu_millicores=max(row["cpu_millicores"], 1),
+        memory_mib=max(row["memory_mib"], 1),
         metrics_age_seconds=float(row.get("metrics_age_seconds", 999999)),
-        oom_count_24h=int(row.get("oom_count_24h", 0)),
+        oom_count_24h=(int(row["oom_count_24h"]) if row.get("oom_count_24h") is not None else None),
         cpu_throttling_ratio=(
             float(row["cpu_throttling_ratio"])
             if "cpu_throttling_ratio" in row else None
@@ -188,13 +188,13 @@ async def live_recommendations(
     _user=Depends(require_roles("operator", "admin")),
 ):
     try:
-        rows = await workloads(prometheus(cluster_id))
-    except NoMonitoringCluster as exc:
-        raise HTTPException(status_code=404, detail="No monitoring cluster is configured") from exc
+        rows = await workloads(kubernetes(cluster_id))
+    except NoKubernetesCluster as exc:
+        raise HTTPException(status_code=404, detail="No Kubernetes cluster is configured") from exc
     except HTTPException:
         raise
     except Exception as exc:
-        raise HTTPException(status_code=503, detail="Prometheus metrics unavailable") from exc
+        raise HTTPException(status_code=503, detail="Kubernetes API or metrics-server unavailable") from exc
 
     # Direct unit callers do not pass FastAPI's Query defaults.
     if not isinstance(page, int):
@@ -204,7 +204,7 @@ async def live_recommendations(
     observed_at = datetime.now(timezone.utc)
     all_items: list[tuple[dict, WorkloadMetrics, ResourceRecommendation, dict]] = []
     for row in rows:
-        if "cpu_p95_millicores" not in row or "memory_p95_mib" not in row:
+        if "cpu_millicores" not in row or "memory_mib" not in row:
             continue
         metrics, candidate, item = _recommendation_from_row(row)
         item["observed_at"] = observed_at.isoformat()
@@ -225,7 +225,8 @@ async def live_recommendations(
     ))
     items = [item for _row, _metrics, _candidate, item in selected]
     return {
-        "source": "prometheus",
+        "source": "kubernetes",
+        "metrics_source": "metrics-server",
         "generated_at": observed_at.isoformat(),
         "items": items,
         "page": page,

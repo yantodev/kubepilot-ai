@@ -84,13 +84,13 @@ elif args[0] == 'list':
 elif args[0] == 'pull':
     dest = pathlib.Path(args[args.index('--destination') + 1])
     version = args[args.index('--version') + 1]
-    (dest / ('kube-prometheus-stack-' + version + '.tgz')).write_bytes(b'fixture chart')
+    (dest / ('metrics-server-' + version + '.tgz')).write_bytes(b'fixture chart')
 elif args[0] == 'template':
     values = pathlib.Path(args[args.index('--values') + 1]).read_text()
     (root / 'rendered-values.yaml').write_text(values)
     if (root / 'incompatible-chart').exists():
         raise SystemExit('chart requires a newer Kubernetes version')
-    print('kind: Service\nmetadata:\n  name: monitoring-prometheus')
+    print('kind: Deployment\nmetadata:\n  name: metrics-server')
 else:
     raise SystemExit('Unexpected Helm mutation')
 """
@@ -143,9 +143,8 @@ def test_dry_run_renders_metrics_without_cluster_or_host_install(server):
     result = run(server, "--dry-run")
     assert result.returncode == 0, result.stderr
     values = (server[1] / "rendered-values.yaml").read_text()
-    assert 'storageClassName: "local-path"' in values
-    assert 'retention: "3d"' in values
-    assert "type: ClusterIP" in values
+    assert "fullnameOverride: metrics-server" in values
+    assert "--kubelet-preferred-address-types=InternalIP,Hostname,ExternalIP" in values
     commands = (server[1] / "commands.log").read_text()
     assert "helm template " in commands
     assert "helm install " not in commands
@@ -182,15 +181,15 @@ def test_missing_or_prerelease_cluster_version_fails_before_download(server, ver
     assert not (server[1] / "download.log").read_text()
 
 
-@pytest.mark.parametrize("marker", ["missing-storage", "incompatible-chart", "offline"])
+@pytest.mark.parametrize("marker", ["incompatible-chart", "offline"])
 def test_preflight_failure_never_installs(server, marker):
     (server[1] / marker).touch()
     assert run(server, "--dry-run").returncode != 0
     assert "helm install " not in (server[1] / "commands.log").read_text()
 
 
-def test_existing_monitoring_is_not_overwritten(server):
-    (server[1] / "releases.json").write_text('[{"name":"monitoring","status":"deployed"}]')
+def test_existing_metrics_server_is_not_overwritten(server):
+    (server[1] / "releases.json").write_text('[{"name":"metrics-server","status":"deployed"}]')
     result = run(server, "--dry-run")
     assert result.returncode != 0
     assert "sudah ada" in result.stderr
@@ -255,10 +254,7 @@ def test_unsupported_platform_stops_before_network(server, platform):
 
 
 @pytest.mark.parametrize("name,value", [
-    ("MONITORING_STORAGE_CLASS", "local-path\nevil: true"),
-    ("MONITORING_STORAGE_SIZE", "0Gi"),
-    ("MONITORING_RETENTION", "0d"),
-    ("MONITORING_CHART_VERSION", "../../evil"),
+    ("METRICS_SERVER_CHART_VERSION", "../../evil"),
 ])
 def test_unsafe_configuration_is_rejected_before_commands(server, name, value):
     server[0][name] = value
@@ -267,8 +263,7 @@ def test_unsafe_configuration_is_rejected_before_commands(server, name, value):
     assert not (server[1] / "download.log").read_text()
 
 
-def test_yaml_boolean_like_storage_class_remains_a_string(server):
-    server[0]["MONITORING_STORAGE_CLASS"] = "true"
+def test_metrics_server_chart_version_is_pinned_by_default(server):
     result = run(server, "--dry-run")
     assert result.returncode == 0, result.stderr
-    assert 'storageClassName: "true"' in (server[1] / "rendered-values.yaml").read_text()
+    assert "METRICS_SERVER_CHART_VERSION" not in (server[1] / "rendered-values.yaml").read_text()

@@ -1,23 +1,22 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from kubepilot.core.cluster_config import (
-    NoMonitoringCluster,
-    cluster_prometheus_client,
+    NoKubernetesCluster,
+    cluster_client,
     resolve_cluster,
 )
 from kubepilot.core.config import get_settings
 from kubepilot.observability.monitoring import overview, workloads
-from kubepilot.observability.prometheus import PrometheusClient
 from kubepilot.security.auth import require_roles
 
-__all__ = ["NoMonitoringCluster", "router"]
+__all__ = ["NoKubernetesCluster", "router"]
 
 router = APIRouter(prefix="/v1/monitoring", tags=["monitoring"])
 
 
-def prometheus(cluster_id: str | None = None) -> PrometheusClient:
+def kubernetes(cluster_id: str | None = None):
     cluster = resolve_cluster(cluster_id)
-    return cluster_prometheus_client(cluster, get_settings().prometheus_timeout_seconds)
+    return cluster_client(cluster, get_settings().kubernetes_timeout_seconds)
 
 
 @router.get("/overview")
@@ -26,13 +25,13 @@ async def get_overview(
     _user=Depends(require_roles("viewer", "operator", "admin")),
 ):
     try:
-        return await overview(prometheus(cluster_id))
-    except NoMonitoringCluster as exc:
-        raise HTTPException(status_code=404, detail="No monitoring cluster is configured") from exc
+        return await overview(kubernetes(cluster_id))
+    except NoKubernetesCluster as exc:
+        raise HTTPException(status_code=404, detail="No Kubernetes cluster is configured") from exc
     except HTTPException:
         raise
     except Exception as exc:
-        raise HTTPException(status_code=503, detail="Prometheus metrics unavailable") from exc
+        raise HTTPException(status_code=503, detail="Kubernetes API or metrics-server unavailable") from exc
 
 
 @router.get("/workloads")
@@ -42,17 +41,15 @@ async def get_workloads(
     _user=Depends(require_roles("viewer", "operator", "admin")),
 ):
     try:
-        rows = await workloads(prometheus(cluster_id))
-        # Some short-lived/system pods expose resource requests before cAdvisor
-        # exposes runtime samples. Do not return those partial rows as workload
-        # telemetry: the dashboard validates metric age and would reject the
-        # entire response instead of displaying the valid rows.
-        complete_rows = [row for row in rows if "metrics_age_seconds" in row]
-        return {"items": [row for row in complete_rows if namespace is None or row["namespace"] == namespace],
-                "source": "prometheus"}
-    except NoMonitoringCluster as exc:
-        raise HTTPException(status_code=404, detail="No monitoring cluster is configured") from exc
+        rows = await workloads(kubernetes(cluster_id))
+        return {
+            "items": [row for row in rows if namespace is None or row["namespace"] == namespace],
+            "source": "kubernetes",
+            "metrics_source": "metrics-server",
+        }
+    except NoKubernetesCluster as exc:
+        raise HTTPException(status_code=404, detail="No Kubernetes cluster is configured") from exc
     except HTTPException:
         raise
     except Exception as exc:
-        raise HTTPException(status_code=503, detail="Prometheus workload metrics unavailable") from exc
+        raise HTTPException(status_code=503, detail="Kubernetes workload metrics unavailable") from exc

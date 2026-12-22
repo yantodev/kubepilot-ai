@@ -5,11 +5,11 @@ description: Use when querying KubePilot cluster telemetry or resource recommend
 
 # KubePilot read-only API connector
 
-Use the `kubepilot` toolset to query the separately deployed KubePilot API. This plugin does not start KubePilot, run Prometheus queries directly, approve requests, or apply Kubernetes changes.
+Use the `kubepilot` toolset to query the separately deployed KubePilot API. This plugin does not start KubePilot, query Kubernetes directly, approve requests, or apply Kubernetes changes.
 
 ## Query workflow
 
-- `kubepilot_health` checks API availability only. A successful health response does not prove Prometheus or cluster health.
+- `kubepilot_health` checks API availability only. A successful health response does not prove Kubernetes or metrics-server health.
 - `kubepilot_overview` returns cluster measurements with their source and observation time.
 - `kubepilot_workloads` reads Pod-level measurements. Optional `namespace` is a lowercase Kubernetes namespace display filter; it is not an authorization boundary. Pod names do not prove Deployment ownership.
 - `kubepilot_recommendations` reads the server's deterministic recommendation-only candidates. This requires an operator/admin API principal. Optional `namespace` filtering happens after fetching the server response.

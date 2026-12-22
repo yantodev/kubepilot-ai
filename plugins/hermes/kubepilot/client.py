@@ -82,6 +82,10 @@ def _validate_payload(operation: str, data: Any, token: str | None) -> None:
         return
     if not _text(data.get("source")):
         raise _invalid_response()
+    if data.get("source") != "kubernetes":
+        raise _invalid_response()
+    if operation in {"overview", "workloads"} and data.get("metrics_source") != "metrics-server":
+        raise _invalid_response()
     if operation == "overview":
         required = ("cpu_cores", "memory_mib", "pods_running", "pods_pending", "nodes_ready", "nodes_total")
         if (not _timestamp(data.get("observed_at")) or any(not _number(data.get(key)) for key in required)
@@ -99,13 +103,14 @@ def _validate_payload(operation: str, data: Any, token: str | None) -> None:
                 or not _text(item.get(identity))):
             raise _invalid_response()
         if operation == "workloads":
-            for key in ("cpu_millicores", "memory_mib", "cpu_p95_millicores", "memory_p95_mib",
-                        "metrics_age_seconds", "cpu_request_millicores", "memory_request_mib",
-                        "cpu_throttling_ratio", "oom_count_24h"):
-                if key in item and not _number(item[key]):
+            for key in ("cpu_millicores", "memory_mib", "metrics_age_seconds"):
+                if not _number(item.get(key)):
                     raise _invalid_response()
-            if (item.get("cpu_throttling_ratio", 0) > 1
-                    or item.get("oom_count_24h", 0) % 1 != 0):
+            for key in ("cpu_request_millicores", "memory_request_mib", "cpu_throttling_ratio", "oom_count_24h"):
+                if key in item and item[key] is not None and not _number(item[key]):
+                    raise _invalid_response()
+            if (item.get("cpu_throttling_ratio") is not None and item["cpu_throttling_ratio"] > 1
+                    or item.get("oom_count_24h") is not None and item["oom_count_24h"] % 1 != 0):
                 raise _invalid_response()
         else:
             rec = item.get("recommendation")
@@ -118,9 +123,9 @@ def _validate_payload(operation: str, data: Any, token: str | None) -> None:
             metrics = item["metrics"]
             if (metrics.get("namespace") != item["namespace"] or metrics.get("workload") != item["workload"]
                     or any(not _number(metrics.get(key)) for key in (
-                        "cpu_p95_millicores", "memory_p95_mib", "metrics_age_seconds", "oom_count_24h"))
-                    or metrics["cpu_p95_millicores"] <= 0 or metrics["memory_p95_mib"] <= 0
-                    or type(metrics["oom_count_24h"]) is not int
+                        "cpu_millicores", "memory_mib", "metrics_age_seconds"))
+                    or metrics["cpu_millicores"] <= 0 or metrics["memory_mib"] <= 0
+                    or metrics.get("oom_count_24h") is not None and type(metrics["oom_count_24h"]) is not int
                     or type(metrics.get("slo_breach")) is not bool
                     or (metrics.get("cpu_throttling_ratio") is not None
                         and (not _number(metrics["cpu_throttling_ratio"])

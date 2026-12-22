@@ -16,8 +16,12 @@ class Cluster(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     description: Mapped[str] = mapped_column(Text, default="", nullable=False)
-    prometheus_url: Mapped[str] = mapped_column(String(2048), nullable=False)
+    # Legacy Prometheus columns remain nullable for additive upgrades. New code
+    # never reads them; kubeconfig_ciphertext is the source of truth.
+    prometheus_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
     prometheus_token: Mapped[str | None] = mapped_column(Text, nullable=True)
+    kubeconfig_ciphertext: Mapped[str | None] = mapped_column(Text, nullable=True)
+    kube_context: Mapped[str | None] = mapped_column(String(253), nullable=True)
     enabled: Mapped[bool] = mapped_column(default=True, nullable=False)
     status: Mapped[str] = mapped_column(String(24), default="unknown", nullable=False)
     status_message: Mapped[str] = mapped_column(String(255), default="Not tested", nullable=False)
@@ -69,8 +73,16 @@ def init_store() -> None:
     with _engine.begin() as connection:
         if connection.dialect.name == "postgresql":
             connection.execute(text("ALTER TABLE change_requests ADD COLUMN IF NOT EXISTS cluster_id VARCHAR(36)"))
+            connection.execute(text("ALTER TABLE clusters ADD COLUMN IF NOT EXISTS kubeconfig_ciphertext TEXT"))
+            connection.execute(text("ALTER TABLE clusters ADD COLUMN IF NOT EXISTS kube_context VARCHAR(253)"))
         elif "cluster_id" not in {column["name"] for column in inspect(connection).get_columns("change_requests")}:
             connection.execute(text("ALTER TABLE change_requests ADD COLUMN cluster_id VARCHAR(36)"))
+        if connection.dialect.name != "postgresql":
+            columns = {column["name"] for column in inspect(connection).get_columns("clusters")}
+            if "kubeconfig_ciphertext" not in columns:
+                connection.execute(text("ALTER TABLE clusters ADD COLUMN kubeconfig_ciphertext TEXT"))
+            if "kube_context" not in columns:
+                connection.execute(text("ALTER TABLE clusters ADD COLUMN kube_context VARCHAR(253)"))
 
 
 def record_event(db, actor: str, action: str, resource_type: str, resource_id: str, detail: str, *, commit: bool = True) -> None:

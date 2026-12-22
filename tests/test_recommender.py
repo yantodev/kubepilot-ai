@@ -8,8 +8,8 @@ def sample(**overrides):
     data = {
         "namespace": "demo",
         "workload": "api",
-        "cpu_p95_millicores": 250,
-        "memory_p95_mib": 430,
+        "cpu_millicores": 250,
+        "memory_mib": 430,
         "metrics_age_seconds": 30,
     }
     data.update(overrides)
@@ -35,6 +35,11 @@ def test_oom_blocks_tuning():
     assert recommend_resources(sample(oom_count_24h=1), 1.3, 1.2).requires_investigation
 
 
+def test_missing_oom_history_is_not_treated_as_zero():
+    result = recommend_resources(sample(), 1.3, 1.2)
+    assert not result.requires_investigation
+
+
 def test_configured_freshness_boundary_is_used():
     assert recommend_resources(sample(metrics_age_seconds=60), 1.3, 1.2, 60).cpu_request_millicores
     with pytest.raises(ValueError, match="stale"):
@@ -44,4 +49,4 @@ def test_configured_freshness_boundary_is_used():
 @pytest.mark.parametrize("value", [float("nan"), float("inf")])
 def test_nonfinite_metrics_are_rejected(value):
     with pytest.raises(ValueError):
-        sample(cpu_p95_millicores=value)
+        sample(cpu_millicores=value)

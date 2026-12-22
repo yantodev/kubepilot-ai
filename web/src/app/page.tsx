@@ -30,9 +30,9 @@ const navItems: Array<{ label: WorkspaceView; icon: typeof LayoutDashboard }> = 
 
 const viewCopy: Record<WorkspaceView, { eyebrow: string; title: string; description: string }> = {
   Overview: { eyebrow: "CLUSTER SNAPSHOT", title: "Good morning", description: "Here’s what is happening across your Kubernetes environment right now." },
-  Workloads: { eyebrow: "LIVE RESOURCE INVENTORY", title: "Workloads", description: "Search current pod telemetry returned by your Prometheus workspace." },
-  Dashboard: { eyebrow: "MONITORING TARGETS", title: "Dashboard", description: "Manage the Kubernetes clusters and Prometheus endpoints monitored by KubePilot." },
-  Monitoring: { eyebrow: "LIVE TELEMETRY", title: "Monitoring", description: "Inspect read-only metrics sourced from your Prometheus workspace." },
+  Workloads: { eyebrow: "LIVE RESOURCE INVENTORY", title: "Workloads", description: "Search current pod telemetry returned by the Kubernetes API and metrics-server." },
+  Dashboard: { eyebrow: "KUBERNETES CLUSTERS", title: "Dashboard", description: "Import kubeconfigs for the Kubernetes clusters monitored by KubePilot." },
+  Monitoring: { eyebrow: "LIVE TELEMETRY", title: "Monitoring", description: "Inspect read-only metrics sourced from the Kubernetes API and metrics-server." },
   "AI insights": { eyebrow: "RECOMMENDATION CENTER", title: "AI insights", description: "Review explainable, policy-guarded recommendations before requesting approval." },
   Policies: { eyebrow: "GOVERNANCE", title: "Policies", description: "Manage approval decisions and inspect the safety controls protecting recommendations." },
   Settings: { eyebrow: "WORKSPACE CONFIGURATION", title: "Settings", description: "Review appearance, connection and access settings for this workspace." },
@@ -87,7 +87,7 @@ export default function Dashboard() {
             <div className="popover-label">MONITORED CLUSTERS</div>
             {clustersData.clusters.filter((cluster) => cluster.enabled).map((cluster) => <button key={cluster.id} className={`cluster-option ${activeClusterId === cluster.id ? "selected" : ""}`} role="option" aria-selected={activeClusterId === cluster.id} onClick={() => { setSelectedCluster(cluster.id); setClusterOpen(false); setNotice(`${cluster.name} selected.`); }}>
               <span className="cluster-option-icon"><Cloud size={14} /></span>
-              <span><strong>{cluster.name}</strong><small>{activeClusterId === cluster.id && telemetry.overview ? "Prometheus connected" : cluster.status === "healthy" ? "Healthy" : cluster.status === "unavailable" ? "Unavailable" : "Not tested"}</small></span>
+              <span><strong>{cluster.name}</strong><small>{activeClusterId === cluster.id && telemetry.overview ? "Kubernetes connected" : cluster.status === "healthy" ? "Healthy" : cluster.status === "unavailable" ? "Unavailable" : "Not tested"}</small></span>
               {activeClusterId === cluster.id && <CheckCircle2 size={14} />}
             </button>)}
             {!clustersData.clusters.length && <div className="popover-empty"><CircleHelp size={14} />Add a cluster first</div>}
@@ -121,7 +121,7 @@ export default function Dashboard() {
       <section className="main-area">
         <header className="topbar">
           <div className="topbar-left"><button className="icon-button mobile-menu" onClick={() => setMobileNav(true)} aria-label="Open navigation"><Menu size={20} /></button><span className="breadcrumb">Workspace</span><span className="crumb-slash">/</span><strong>{active}</strong></div>
-          <div className="topbar-right"><div className="live-indicator"><i /> {telemetry.overview ? "Prometheus connected" : telemetry.loading ? "Checking telemetry" : "Telemetry unavailable"}</div><ThemeToggle /><button className="icon-button notification-button" aria-label="Notifications" onClick={() => setNotice("You’re all caught up. No new notifications.")}><Bell size={18} /><b /></button><AuthControls /></div>
+          <div className="topbar-right"><div className="live-indicator"><i /> {telemetry.overview ? "Kubernetes connected" : telemetry.loading ? "Checking telemetry" : "Telemetry unavailable"}</div><ThemeToggle /><button className="icon-button notification-button" aria-label="Notifications" onClick={() => setNotice("You’re all caught up. No new notifications.")}><Bell size={18} /><b /></button><AuthControls /></div>
         </header>
 
         <div className="content">
@@ -157,29 +157,29 @@ function OverviewData({ overview, workloads, query, filtered, onQueryChange, onR
   return <>
     <div className="metric-grid">
       <Metric icon={<Boxes size={17} />} label="Live pod series" value={String(workloads.length)} detail={`Observed ${observed}`} />
-      <Metric icon={<Cpu size={17} />} label="CPU consumption" value={overview.cpu_cores.toFixed(2)} suffix="cores" detail="Current Prometheus snapshot" />
-      <Metric icon={<HardDrive size={17} />} label="Memory working set" value={overview.memory_mib.toLocaleString()} suffix="MiB" detail="Current Prometheus snapshot" />
-      <Metric icon={<Server size={17} />} label="Ready nodes" value={`${overview.nodes_ready}/${overview.nodes_total}`} detail="Current Prometheus snapshot" />
+      <Metric icon={<Cpu size={17} />} label="CPU consumption" value={overview.cpu_cores.toFixed(2)} suffix="cores" detail="Current metrics-server snapshot" />
+      <Metric icon={<HardDrive size={17} />} label="Memory working set" value={overview.memory_mib.toLocaleString()} suffix="MiB" detail="Current metrics-server snapshot" />
+      <Metric icon={<Server size={17} />} label="Ready nodes" value={`${overview.nodes_ready}/${overview.nodes_total}`} detail="Current Kubernetes snapshot" />
     </div>
     <div className="overview-grid">
       <section className="panel usage-panel">
-        <div className="panel-heading"><div><h2>Current workload utilization</h2><p>Top live pod series by CPU consumption · observed {observed}</p></div><span className="source-readonly">PROMETHEUS</span></div>
+        <div className="panel-heading"><div><h2>Current workload utilization</h2><p>Top live pod series by CPU consumption · observed {observed}</p></div><span className="source-readonly">KUBERNETES</span></div>
         <div className="snapshot-list">{topWorkloads.map((workload) => <div className="snapshot-row" key={`${workload.namespace}/${workload.pod}`}><div className="workload-name"><div className="workload-icon"><Boxes size={15} /></div><div><strong>{workload.pod}</strong><span>{workload.namespace}</span></div></div><div className="snapshot-values"><span>{formatMetric(workload.cpu_millicores, "m CPU")}</span><span>{formatMetric(workload.memory_mib, "MiB")}</span></div></div>)}{!topWorkloads.length && <div className="empty-state">No live pod metrics returned.</div>}</div>
-        <div className="live-foot"><span><i /> Snapshot observed {observed}</span><span>Read-only Prometheus data</span></div>
+        <div className="live-foot"><span><i /> Snapshot observed {observed}</span><span>Read-only Kubernetes data</span></div>
       </section>
       <section className="panel health-panel">
-        <div className="panel-heading"><div><h2>Cluster health</h2><p>Derived only from current Prometheus counts</p></div><ShieldCheck size={20} className="policy-icon" /></div>
+        <div className="panel-heading"><div><h2>Cluster health</h2><p>Derived only from current Kubernetes counts</p></div><ShieldCheck size={20} className="policy-icon" /></div>
         <div className="health-summary health-summary-wide"><span className={`health-state ${healthy ? "healthy" : "warning"}`}><i />{healthy ? "HEALTHY" : "REVIEW"}</span><strong>{healthy ? "All reported nodes are ready" : "Telemetry needs review"}</strong><span>{overview.pods_pending} pending pods · observed {observed}</span></div>
         <div className="health-list"><HealthRow label="Nodes ready" value={`${overview.nodes_ready} / ${overview.nodes_total}`} /><HealthRow label="Pods running" value={String(overview.pods_running)} /><HealthRow label="Pods pending" value={String(overview.pods_pending)} warning={overview.pods_pending > 0} /><HealthRow label="Live pod series" value={String(workloads.length)} /></div>
       </section>
     </div>
     <LiveWorkloadTable workloads={workloads} filtered={filtered} query={query} onQueryChange={onQueryChange} onReset={onReset} compact onOpenWorkloads={onOpenWorkloads} />
-    <section className="panel read-only-panel"><div className="panel-heading"><div><h2>Overview data boundary</h2><p>No simulated operational values</p></div><Activity size={19} className="policy-icon" /></div><p>Overview cards and workload rows above use the current Prometheus snapshot. Historical utilization, SLO compliance, alert counts and optimization scores are intentionally omitted because the API does not expose those series yet.</p><div className="policy-note"><ShieldCheck size={14} /> Values are read only · no Kubernetes changes</div></section>
+    <section className="panel read-only-panel"><div className="panel-heading"><div><h2>Overview data boundary</h2><p>No simulated operational values</p></div><Activity size={19} className="policy-icon" /></div><p>Overview cards and workload rows above use the current Kubernetes API and metrics-server snapshot. Historical utilization, SLO compliance, alert counts and optimization scores are intentionally omitted because the API does not expose those series yet.</p><div className="policy-note"><ShieldCheck size={14} /> Values are read only · no Kubernetes changes</div></section>
   </>;
 }
 
 function TelemetryBoundary({ loading, error }: { loading: boolean; error: string }) {
-  return <section className="panel read-only-panel telemetry-boundary" role="status"><div className="panel-heading"><div><h2>{loading ? "Waiting for live telemetry" : "Live telemetry unavailable"}</h2><p>Overview values are hidden until the snapshot is valid.</p></div><Activity size={19} className="policy-icon" /></div><p>{error || "Connect the KubePilot API to Prometheus, then refresh this page."}</p><div className="policy-note"><ShieldCheck size={14} /> No fallback or sample data is displayed</div></section>;
+  return <section className="panel read-only-panel telemetry-boundary" role="status"><div className="panel-heading"><div><h2>{loading ? "Waiting for live telemetry" : "Live telemetry unavailable"}</h2><p>Overview values are hidden until the snapshot is valid.</p></div><Activity size={19} className="policy-icon" /></div><p>{error || "Connect the KubePilot API to a kubeconfig-backed Kubernetes cluster, then refresh this page."}</p><div className="policy-note"><ShieldCheck size={14} /> No fallback or sample data is displayed</div></section>;
 }
 
 function Metric({ icon, label, value, suffix, detail }: { icon: React.ReactNode; label: string; value: string; suffix?: string; detail: string }) {
@@ -202,30 +202,30 @@ function formatMetric(value: number | undefined, suffix: string) {
 function LiveWorkloadTable({ workloads, filtered, query, onQueryChange, onReset, compact = false, onOpenWorkloads }: { workloads: MonitoringWorkload[]; filtered: MonitoringWorkload[]; query: string; onQueryChange: (value: string) => void; onReset: () => void; compact?: boolean; onOpenWorkloads?: () => void }) {
   const rows = compact ? filtered.slice(0, 8) : filtered;
   return <section className="panel workload-panel">
-    <div className="panel-heading workload-heading"><div><h2>Live workload telemetry</h2><p>{compact ? "Current pod-level metrics from Prometheus" : "Search current pod-level metrics from Prometheus"}</p></div><div className="table-actions"><label className="search-box"><Search size={15} /><input aria-label="Search live workloads" placeholder="Search pods..." value={query} onChange={(event) => onQueryChange(event.target.value)} /></label><button className="filter-button" onClick={onReset}>Reset <X size={13} /></button></div></div>
-    <div className="table-scroll"><table><thead><tr><th>POD</th><th>CPU</th><th>MEMORY</th><th>CPU P95</th><th>MEMORY P95</th><th>METRIC AGE</th></tr></thead><tbody>{rows.map((workload) => { const stale = workload.metrics_age_seconds !== undefined && workload.metrics_age_seconds > 300; return <tr key={`${workload.namespace}/${workload.pod}`}><td><div className="workload-name"><div className="workload-icon"><Boxes size={15} /></div><div><strong>{workload.pod}</strong><span>{workload.namespace}</span></div></div></td><td className="metric-cell">{formatMetric(workload.cpu_millicores, "m")}</td><td className="metric-cell">{formatMetric(workload.memory_mib, "MiB")}</td><td className="metric-cell">{formatMetric(workload.cpu_p95_millicores, "m")}</td><td className="metric-cell">{formatMetric(workload.memory_p95_mib, "MiB")}</td><td><span className={`telemetry-age ${stale ? "stale" : ""}`}>{formatMetric(workload.metrics_age_seconds, "s")}</span></td></tr>; })}</tbody></table>{!rows.length && <div className="empty-state">{query ? `No live pods match “${query}”.` : "No live workload metrics returned."}</div>}</div>
-    <div className="table-footer"><span>Showing <strong>{rows.length}</strong> of {workloads.length} live pod series <span className="demo-tag">PROMETHEUS</span></span>{compact && onOpenWorkloads ? <button onClick={onOpenWorkloads}>View all live workloads <ArrowUpRight size={14} /></button> : <span>Read-only telemetry</span>}</div>
+    <div className="panel-heading workload-heading"><div><h2>Live workload telemetry</h2><p>{compact ? "Current pod-level metrics from metrics-server" : "Search current pod-level metrics from metrics-server"}</p></div><div className="table-actions"><label className="search-box"><Search size={15} /><input aria-label="Search live workloads" placeholder="Search pods..." value={query} onChange={(event) => onQueryChange(event.target.value)} /></label><button className="filter-button" onClick={onReset}>Reset <X size={13} /></button></div></div>
+    <div className="table-scroll"><table><thead><tr><th>POD</th><th>CPU NOW</th><th>MEMORY NOW</th><th>METRIC AGE</th></tr></thead><tbody>{rows.map((workload) => { const stale = workload.metrics_age_seconds > 300; return <tr key={`${workload.namespace}/${workload.pod}`}><td><div className="workload-name"><div className="workload-icon"><Boxes size={15} /></div><div><strong>{workload.pod}</strong><span>{workload.namespace}</span></div></div></td><td className="metric-cell">{formatMetric(workload.cpu_millicores, "m")}</td><td className="metric-cell">{formatMetric(workload.memory_mib, "MiB")}</td><td><span className={`telemetry-age ${stale ? "stale" : ""}`}>{formatMetric(workload.metrics_age_seconds, "s")}</span></td></tr>; })}</tbody></table>{!rows.length && <div className="empty-state">{query ? `No live pods match “${query}”.` : "No live workload metrics returned."}</div>}</div>
+    <div className="table-footer"><span>Showing <strong>{rows.length}</strong> of {workloads.length} live pod series <span className="demo-tag">METRICS-SERVER</span></span>{compact && onOpenWorkloads ? <button onClick={onOpenWorkloads}>View all live workloads <ArrowUpRight size={14} /></button> : <span>Read-only telemetry</span>}</div>
   </section>;
 }
 
 function WorkloadsView({ data, filtered, query, onQueryChange, onReset, onOpenMonitoring }: { data: MonitoringData; filtered: MonitoringWorkload[]; query: string; onQueryChange: (value: string) => void; onReset: () => void; onOpenMonitoring: () => void }) {
   return <div className="view-stack">
     {data.overview ? <LiveWorkloadTable workloads={data.workloads} filtered={filtered} query={query} onQueryChange={onQueryChange} onReset={onReset} /> : <TelemetryBoundary loading={data.loading} error={data.error} />}
-    <section className="panel read-only-panel"><div className="panel-heading"><div><h2>Live data boundary</h2><p>Operational decisions must use Prometheus telemetry.</p></div><Cloud size={19} className="policy-icon" /></div><p>Workload rows are current pod-level telemetry. Historical trends and deployment ownership are not inferred when the API does not provide them.</p><button className="select-button" onClick={onOpenMonitoring}>Open live monitoring <ArrowUpRight size={13} /></button></section>
+    <section className="panel read-only-panel"><div className="panel-heading"><div><h2>Live data boundary</h2><p>Operational decisions must use Kubernetes telemetry.</p></div><Cloud size={19} className="policy-icon" /></div><p>Workload rows are current pod-level telemetry. Historical trends, P95 values and deployment ownership are not inferred when the API does not provide them.</p><button className="select-button" onClick={onOpenMonitoring}>Open live monitoring <ArrowUpRight size={13} /></button></section>
   </div>;
 }
 
 function MonitoringView({ data }: { data: MonitoringData }) {
   return <div className="view-stack">
     <LiveMonitoring data={data} />
-    <section className="panel read-only-panel"><div className="panel-heading"><div><h2>Monitoring contract</h2><p>Safe operational visibility</p></div><ShieldCheck size={19} className="policy-icon" /></div><div className="policy-row"><span><Check size={14} /> Prometheus data is read only</span><b>Enabled</b></div><div className="policy-row"><span><Check size={14} /> Stale metrics fail closed</span><b>Enabled</b></div><div className="policy-row"><span><Check size={14} /> Kubernetes writes are disabled</span><b>Disabled</b></div><div className="policy-note"><Activity size={14} /> Refresh interval · 30 seconds</div></section>
+    <section className="panel read-only-panel"><div className="panel-heading"><div><h2>Monitoring contract</h2><p>Safe operational visibility</p></div><ShieldCheck size={19} className="policy-icon" /></div><div className="policy-row"><span><Check size={14} /> Kubernetes API is read only</span><b>Enabled</b></div><div className="policy-row"><span><Check size={14} /> Metrics-server timestamps fail closed</span><b>Enabled</b></div><div className="policy-row"><span><Check size={14} /> Kubernetes writes are disabled</span><b>Disabled</b></div><div className="policy-note"><Activity size={14} /> Refresh interval · 30 seconds</div></section>
   </div>;
 }
 
 function InsightsView({ onOpenPolicies, clusterId }: { onOpenPolicies: () => void; clusterId?: string }) {
   return <div className="view-stack">
     <LiveRecommendations clusterId={clusterId} />
-    <section className="insight-card insight-card-wide"><div className="insight-symbol"><Sparkles size={18} /></div><div className="insight-content"><div className="insight-label">HOW RECOMMENDATIONS WORK</div><h3>Evidence first, changes never automatic</h3><p>CPU and memory candidates are calculated deterministically from fresh P95 metrics. Stale data, OOM events, and policy concerns block a candidate for investigation.</p><button onClick={onOpenPolicies}>Review policy guardrails <ArrowUpRight size={14} /></button></div><div className="insight-decoration"><Zap size={78} /></div></section>
+    <section className="insight-card insight-card-wide"><div className="insight-symbol"><Sparkles size={18} /></div><div className="insight-content"><div className="insight-label">HOW RECOMMENDATIONS WORK</div><h3>Evidence first, changes never automatic</h3><p>CPU and memory candidates are calculated deterministically from fresh current-usage metrics. Current usage is not historical P95; validate peak behavior and node capacity before approval.</p><button onClick={onOpenPolicies}>Review policy guardrails <ArrowUpRight size={14} /></button></div><div className="insight-decoration"><Zap size={78} /></div></section>
   </div>;
 }
 

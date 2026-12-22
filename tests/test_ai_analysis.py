@@ -18,8 +18,8 @@ def sample_metrics(**overrides):
     data = {
         "namespace": "payments",
         "workload": "checkout-7d9c",
-        "cpu_p95_millicores": 250.0,
-        "memory_p95_mib": 430.0,
+        "cpu_millicores": 250.0,
+        "memory_mib": 430.0,
         "metrics_age_seconds": 30.0,
         "cpu_request_millicores": 500.0,
         "memory_request_mib": 768.0,
@@ -45,7 +45,7 @@ def test_parse_chat_completion_text():
 def test_ai_analysis_keeps_deterministic_candidate_and_normalizes_llm_fields(monkeypatch):
     async def fake_complete(_prompt):
         return json.dumps({
-            "summary": "CPU request is above the observed P95 and can be reviewed.",
+            "summary": "CPU request is above the observed current usage and can be reviewed.",
             "priority": "medium",
             "confidence": "high",
             "risks": ["Validate peak traffic before reducing the request."],

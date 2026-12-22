@@ -7,7 +7,7 @@ import { AlertTriangle, CheckCircle2, ClipboardCheck, RefreshCw, ShieldAlert, Sp
 
 type Recommendation = {
   namespace: string; workload: string; mode: string;
-  metrics: { cpu_p95_millicores: number; memory_p95_mib: number; metrics_age_seconds: number; cpu_request_millicores?: number; memory_request_mib?: number; cpu_throttling_ratio?: number; oom_count_24h?: number | null };
+  metrics: { cpu_millicores: number; memory_mib: number; metrics_age_seconds: number; cpu_request_millicores?: number | null; memory_request_mib?: number | null; cpu_throttling_ratio?: number | null; oom_count_24h?: number | null };
   recommendation: { cpu_request_millicores: number | null; memory_request_mib: number | null; rationale: string[]; requires_investigation: boolean };
   status: "health" | "warning" | "danger";
   analysis?: AIAnalysis;
@@ -83,9 +83,9 @@ export default function LiveRecommendations({ clusterId }: { clusterId?: string 
     const current = () => started === generation.current && request === sequence.current;
     setLoading(true);
     try {
-      if (!clusterId) throw new Error("No monitoring cluster is configured. Open Clusters to add a Prometheus target.");
+      if (!clusterId) throw new Error("No Kubernetes cluster is configured. Open Clusters to import a kubeconfig.");
       const response = await apiFetch(`${API}/v1/recommendations/live?cluster_id=${encodeURIComponent(clusterId)}&page=${targetPage}&limit=${pageSize}`);
-      if (!response.ok) throw new Error(await apiError(response, "Recommendations unavailable. Operator/admin authentication and Prometheus metrics are required."));
+      if (!response.ok) throw new Error(await apiError(response, "Recommendations unavailable. Operator/admin authentication and Kubernetes metrics-server are required."));
       const payload = await response.json() as { items?: Recommendation[]; page?: number; total?: number; has_more?: boolean };
       if (!current()) return;
       setItems(Array.isArray(payload.items) ? payload.items : []);
@@ -146,12 +146,12 @@ export default function LiveRecommendations({ clusterId }: { clusterId?: string 
   return (
     <section className="panel recommendations-panel">
       <div className="panel-heading">
-        <div><h2><Sparkles size={15}/> Recommendations from live metrics</h2><p>Deterministic P95 right-sizing candidates · no automatic changes</p></div>
+        <div><h2><Sparkles size={15}/> Recommendations from live usage</h2><p>Current-usage resource candidates · no automatic changes</p></div>
         <button className="select-button" onClick={() => void refresh()} disabled={!ready || loading || Boolean(busy)}><RefreshCw size={13}/> Refresh</button>
       </div>
       {error && <div className="live-error"><ShieldAlert size={15}/>{error}</div>}
-      {loading && !items.length && <div className="live-empty"><RefreshCw size={15}/> Loading Prometheus-derived recommendations…</div>}
-      {!loading && !error && !items.length && <div className="live-empty">No eligible workload recommendations. Check Prometheus P95 recording/query availability.</div>}
+      {loading && !items.length && <div className="live-empty"><RefreshCw size={15}/> Loading Kubernetes usage recommendations…</div>}
+      {!loading && !error && !items.length && <div className="live-empty">No eligible workload recommendations. Check metrics-server availability.</div>}
       <div className="recommendation-list">
         {items.slice(0, pageSize).map((item) => {
           const key = item.namespace + "/" + item.workload;
@@ -160,8 +160,8 @@ export default function LiveRecommendations({ clusterId }: { clusterId?: string 
           return <article className="recommendation-item" key={key}>
             <div className="recommendation-main">
               <div className="recommendation-title"><strong>{item.workload}</strong><span>{item.namespace}</span><span className={`recommendation-status ${item.status}`}>{item.status}</span></div>
-              <div className="recommendation-metrics">P95 CPU {item.metrics.cpu_p95_millicores.toFixed(0)}m · P95 memory {item.metrics.memory_p95_mib.toFixed(0)} MiB · current request {item.metrics.cpu_request_millicores?.toFixed(0) ?? "—"}m / {item.metrics.memory_request_mib?.toFixed(0) ?? "—"} MiB · throttling {item.metrics.cpu_throttling_ratio === undefined ? "—" : `${(item.metrics.cpu_throttling_ratio * 100).toFixed(1)}%`} · OOM 24h {item.metrics.oom_count_24h == null ? "Unknown" : item.metrics.oom_count_24h} · age {item.metrics.metrics_age_seconds}s</div>
-              {missingSafety && <p className="approval-block-reason">OOM evidence is missing. Approval is blocked until kube-state-metrics provides explicit safety evidence.</p>}
+              <div className="recommendation-metrics">Current CPU {item.metrics.cpu_millicores.toFixed(0)}m · current memory {item.metrics.memory_mib.toFixed(0)} MiB · current request {item.metrics.cpu_request_millicores?.toFixed(0) ?? "—"}m / {item.metrics.memory_request_mib?.toFixed(0) ?? "—"} MiB · OOM history {item.metrics.oom_count_24h == null ? "Unknown" : item.metrics.oom_count_24h} · age {item.metrics.metrics_age_seconds}s</div>
+              {missingSafety && <p className="approval-block-reason">OOM history is not exposed by metrics-server. Approval is blocked until safety evidence is available from an explicit source.</p>}
               {item.recommendation.rationale.map((reason, index) => <p key={index}>{reason}</p>)}
               {analyses[key] && <div className="ai-analysis-card"><div className="ai-analysis-top"><strong>AI analysis</strong><span className={`ai-priority ${analyses[key].priority}`}>{analyses[key].priority} priority · {analyses[key].confidence} confidence</span></div><p>{analyses[key].summary}</p>{analyses[key].risks.length > 0 && <div><b>Risks</b><ul>{analyses[key].risks.map((risk, index) => <li key={index}>{risk}</li>)}</ul></div>}{analyses[key].next_steps.length > 0 && <div><b>Next steps</b><ul>{analyses[key].next_steps.map((step, index) => <li key={index}>{step}</li>)}</ul></div>}<small>LLM explains the evidence; deterministic recommendation remains authoritative.</small></div>}
               {analysisErrors[key] && <div className="live-error"><ShieldAlert size={13}/>{analysisErrors[key]}</div>}

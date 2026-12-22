@@ -119,15 +119,18 @@ def client_module():
 @pytest.mark.parametrize("operation,path,payload", [
     ("health", "/health", {"status": "ok", "service": "fixture"}),
     ("overview", "/v1/monitoring/overview", {
-        "observed_at": "2026-12-02T10:00:00+00:00", "source": "prometheus",
+        "observed_at": "2026-12-02T10:00:00+00:00", "source": "kubernetes",
+        "metrics_source": "metrics-server",
         "cpu_cores": 2.125, "memory_mib": 1024.5, "pods_running": 8,
         "pods_pending": 1, "nodes_ready": 2, "nodes_total": 3,
     }),
     ("workloads", "/v1/monitoring/workloads", {
-        "source": "prometheus", "items": [{"namespace": "demo", "pod": "web-1", "cpu_millicores": 5.25}]
+        "source": "kubernetes", "metrics_source": "metrics-server",
+        "items": [{"namespace": "demo", "pod": "web-1", "cpu_millicores": 5.25,
+                   "memory_mib": 6.0, "metrics_age_seconds": 1}]
     }),
     ("recommendations", "/v1/recommendations/live", {
-        "source": "prometheus", "generated_at": "2026-12-02T10:00:00+00:00", "items": []
+        "source": "kubernetes", "generated_at": "2026-12-02T10:00:00+00:00", "items": []
     }),
 ])
 def test_fixed_get_endpoints_and_bearer_headers_preserve_data(modules, operation, path, payload):
@@ -246,25 +249,28 @@ def test_transport_errors_are_safe_structured_failures(modules, exception, code)
 @pytest.mark.parametrize("operation", ["workloads", "recommendations"])
 def test_namespace_filter_and_item_cap_are_explicit_without_telemetry_rewrite(modules, operation):
     items = [
-        {"namespace": "other", "pod": "skip", "workload": "skip"},
+        {"namespace": "other", "pod": "skip", "workload": "skip", "cpu_millicores": 1.0,
+         "memory_mib": 2.0, "metrics_age_seconds": 1.0},
         {"namespace": "demo", "pod": "web-1", "workload": "web-1", "cpu_millicores": 7.25,
-         "metrics_age_seconds": 999999, "recommendation": {"requires_investigation": True,
+         "memory_mib": 8.0, "metrics_age_seconds": 999999, "recommendation": {"requires_investigation": True,
          "rationale": ["Stale metrics"], "cpu_request_millicores": None, "memory_request_mib": None},
          "mode": "recommendation-only"},
-        {"namespace": "demo", "pod": "web-2", "workload": "web-2"},
-        {"namespace": "demo", "pod": "web-3", "workload": "web-3"},
+        {"namespace": "demo", "pod": "web-2", "workload": "web-2", "cpu_millicores": 2.0,
+         "memory_mib": 3.0, "metrics_age_seconds": 1.0},
+        {"namespace": "demo", "pod": "web-3", "workload": "web-3", "cpu_millicores": 3.0,
+         "memory_mib": 4.0, "metrics_age_seconds": 1.0},
     ]
     # Recommendations mirror the API: complete metrics, timestamps and recommendation-only mode.
     if operation == "recommendations":
         for item in items:
             item.update(observed_at="2026-12-02T10:00:00+00:00", mode="recommendation-only",
                         metrics={"namespace": item["namespace"], "workload": item["workload"],
-                                 "cpu_p95_millicores": 5.0, "memory_p95_mib": 6.0,
+                                 "cpu_millicores": 5.0, "memory_mib": 6.0,
                                  "metrics_age_seconds": 999999, "slo_breach": False,
                                  "oom_count_24h": 0, "cpu_throttling_ratio": None})
             item.setdefault("recommendation", {"requires_investigation": True, "rationale": ["Incomplete"],
                                                "cpu_request_millicores": None, "memory_request_mib": None})
-    payload = {"source": "prometheus", "items": items,
+    payload = {"source": "kubernetes", "metrics_source": "metrics-server", "items": items,
                "generated_at": "2026-12-02T10:00:00+00:00"}
 
     def handle(request):
@@ -274,7 +280,7 @@ def test_namespace_filter_and_item_cap_are_explicit_without_telemetry_rewrite(mo
     settings = modules.Settings(api_url="https://example.test", max_items=2)
     result = client_module().KubePilotClient(settings, "dummy-token", transport=httpx.MockTransport(handle)).run(operation, "demo", 100)
     assert result["data"]["items"] == items[1:3]
-    assert result["data"]["source"] == "prometheus"
+    assert result["data"]["source"] == "kubernetes"
     assert result["pagination"] == {
         "received_items": 4, "matched_items": 3, "returned_items": 2,
         "limit": 2, "truncated": True, "namespace": "demo",
@@ -286,18 +292,18 @@ def test_namespace_filter_and_item_cap_are_explicit_without_telemetry_rewrite(mo
 
 @pytest.mark.parametrize("operation,payload", [
     ("health", {}), ("health", {"status": True}), ("health", []),
-    ("overview", {"source": "prometheus"}),
-    ("overview", {"observed_at": "now", "source": "prometheus", "cpu_cores": 1,
+    ("overview", {"source": "legacy"}),
+    ("overview", {"observed_at": "now", "source": "kubernetes", "metrics_source": "metrics-server", "cpu_cores": 1,
                   "memory_mib": 1, "pods_running": 1, "pods_pending": 0,
                   "nodes_ready": 1, "nodes_total": 1}),
     ("workloads", {}), ("workloads", {"items": [], "source": None}),
-    ("workloads", {"items": {}, "source": "prometheus"}),
-    ("workloads", {"items": [None], "source": "prometheus"}),
-    ("workloads", {"items": [{"namespace": "demo"}], "source": "prometheus"}),
-    ("workloads", {"items": [{"namespace": "demo", "pod": "web", "cpu_millicores": "unknown"}], "source": "prometheus"}),
-    ("recommendations", {"items": [], "source": "prometheus"}),
+    ("workloads", {"items": {}, "source": "kubernetes", "metrics_source": "metrics-server"}),
+    ("workloads", {"items": [None], "source": "kubernetes", "metrics_source": "metrics-server"}),
+    ("workloads", {"items": [{"namespace": "demo"}], "source": "kubernetes", "metrics_source": "metrics-server"}),
+    ("workloads", {"items": [{"namespace": "demo", "pod": "web", "cpu_millicores": "unknown"}], "source": "kubernetes", "metrics_source": "metrics-server"}),
+    ("recommendations", {"items": [], "source": "kubernetes"}),
     ("recommendations", {"items": [{"namespace": "demo", "workload": "web"}],
-                         "source": "prometheus", "generated_at": "2026-12-02T10:00:00+00:00"}),
+                         "source": "kubernetes", "generated_at": "2026-12-02T10:00:00+00:00"}),
 ])
 def test_malformed_payload_shapes_fail_closed(modules, operation, payload):
     settings = modules.Settings(api_url="https://example.test")
@@ -338,14 +344,13 @@ def test_success_payload_cannot_echo_credential_in_values_or_keys(modules, paylo
     assert "dummy-token" not in str(caught.value)
 
 
-def test_partial_workload_telemetry_is_preserved_without_defaults(modules):
+def test_partial_workload_telemetry_fails_closed_without_defaults(modules):
     payload = {"items": [{"namespace": "demo", "pod": "web", "metrics_age_seconds": 999999}],
-               "source": "prometheus"}
+               "source": "kubernetes", "metrics_source": "metrics-server"}
     transport = httpx.MockTransport(lambda request: httpx.Response(200, json=payload))
-    result = client_module().KubePilotClient(modules.Settings("https://example.test"), "dummy-token", transport=transport).run("workloads", limit=1)
-    assert result["data"] == payload
-    assert "cpu_millicores" not in result["data"]["items"][0]
-    assert result["pagination"]["truncated"] is False
+    with pytest.raises(modules.PluginError) as caught:
+        client_module().KubePilotClient(modules.Settings("https://example.test"), "dummy-token", transport=transport).run("workloads", limit=1)
+    assert caught.value.code == "invalid_response"
 
 
 class TrackedStream(httpx.SyncByteStream):
@@ -477,7 +482,7 @@ def test_ambiguous_target_syntax_is_refused_before_httpx(modules, url):
 
 @pytest.mark.parametrize("token,namespace,payload", [
     ("987654321", None, {"status": "ok", "numeric_echo": 987654321}),
-    ("demo", "demo", {"source": "prometheus", "items": []}),
+    ("demo", "demo", {"source": "kubernetes", "metrics_source": "metrics-server", "items": []}),
 ])
 def test_serialized_envelope_including_metadata_never_contains_token(modules, token, namespace, payload):
     transport = httpx.MockTransport(lambda request: httpx.Response(200, json=payload))
@@ -490,11 +495,11 @@ def test_serialized_envelope_including_metadata_never_contains_token(modules, to
 @pytest.mark.parametrize("field,value", [
     ("metrics", {}), ("metrics", {"namespace": "wrong", "workload": "web"}),
     ("recommendation", {"requires_investigation": "false", "rationale": []}),
-    ("metrics", {"namespace": "demo", "workload": "web", "cpu_p95_millicores": 0,
-                 "memory_p95_mib": 1, "metrics_age_seconds": 1, "slo_breach": False,
+    ("metrics", {"namespace": "demo", "workload": "web", "cpu_millicores": 0,
+                 "memory_mib": 1, "metrics_age_seconds": 1, "slo_breach": False,
                  "oom_count_24h": 0, "cpu_throttling_ratio": None}),
-    ("metrics", {"namespace": "demo", "workload": "web", "cpu_p95_millicores": 1,
-                 "memory_p95_mib": 1, "metrics_age_seconds": 1, "slo_breach": False,
+    ("metrics", {"namespace": "demo", "workload": "web", "cpu_millicores": 1,
+                 "memory_mib": 1, "metrics_age_seconds": 1, "slo_breach": False,
                  "oom_count_24h": 0.5, "cpu_throttling_ratio": 1.1}),
     ("recommendation", {"cpu_request_millicores": 0, "memory_request_mib": 1.5,
                         "requires_investigation": True, "rationale": []}),
@@ -502,13 +507,13 @@ def test_serialized_envelope_including_metadata_never_contains_token(modules, to
 def test_recommendation_requires_valid_metrics_and_investigation_shape(modules, field, value):
     item = {"namespace": "demo", "workload": "web", "mode": "recommendation-only",
             "observed_at": "2026-12-02T10:00:00+00:00",
-            "metrics": {"namespace": "demo", "workload": "web", "cpu_p95_millicores": 2,
-                        "memory_p95_mib": 5, "metrics_age_seconds": 999999,
+            "metrics": {"namespace": "demo", "workload": "web", "cpu_millicores": 2,
+                        "memory_mib": 5, "metrics_age_seconds": 999999,
                         "slo_breach": False, "oom_count_24h": 0, "cpu_throttling_ratio": None},
             "recommendation": {"cpu_request_millicores": None, "memory_request_mib": None,
                                "rationale": ["stale"], "requires_investigation": True}}
     item[field] = value
-    payload = {"source": "prometheus", "generated_at": "2026-12-02T10:00:00+00:00", "items": [item]}
+    payload = {"source": "kubernetes", "generated_at": "2026-12-02T10:00:00+00:00", "items": [item]}
     transport = httpx.MockTransport(lambda request: httpx.Response(200, json=payload))
     with pytest.raises(modules.PluginError) as caught:
         client_module().KubePilotClient(modules.Settings("https://example.test"), "dummy-token", transport=transport).run("recommendations")
@@ -601,7 +606,7 @@ def test_default_async_transport_is_safe_inside_existing_event_loop(modules, loc
     {"cpu_cores": -1}, {"memory_mib": "1024"},
 ])
 def test_overview_rejects_contradictory_or_mistyped_metrics(modules, change):
-    payload = {"observed_at": "2026-12-02T10:00:00+00:00", "source": "prometheus",
+    payload = {"observed_at": "2026-12-02T10:00:00+00:00", "source": "kubernetes", "metrics_source": "metrics-server",
                "cpu_cores": 2, "memory_mib": 1024, "pods_running": 8,
                "pods_pending": 1, "nodes_ready": 2, "nodes_total": 3, **change}
     transport = httpx.MockTransport(lambda request: httpx.Response(200, json=payload))
@@ -615,7 +620,7 @@ def test_overview_rejects_contradictory_or_mistyped_metrics(modules, change):
     ("metrics_age_seconds", -1), ("memory_mib", False),
 ])
 def test_workload_numeric_domains_are_enforced_without_normalization(modules, metric, value):
-    payload = {"source": "prometheus", "items": [{"namespace": "demo", "pod": "web", metric: value}]}
+    payload = {"source": "kubernetes", "metrics_source": "metrics-server", "items": [{"namespace": "demo", "pod": "web", metric: value}]}
     transport = httpx.MockTransport(lambda request: httpx.Response(200, json=payload))
     with pytest.raises(modules.PluginError) as caught:
         client_module().KubePilotClient(modules.Settings("https://example.test"), "dummy-token", transport=transport).run("workloads")
@@ -680,7 +685,7 @@ def test_response_nesting_is_bounded_before_recursion_failure(modules):
 
 
 def test_limit_is_applied_before_return_and_invalid_hidden_rows_are_not_ignored(modules):
-    payload = {"source": "prometheus", "items": [
+    payload = {"source": "kubernetes", "metrics_source": "metrics-server", "items": [
         {"namespace": "demo", "pod": "web"},
         {"namespace": "other", "pod": "ignored", "cpu_millicores": "unknown"},
     ]}

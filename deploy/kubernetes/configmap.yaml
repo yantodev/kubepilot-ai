@@ -5,7 +5,7 @@ metadata:
   namespace: kubepilot
 data:
   APP_ENV: "production"
-  PROMETHEUS_TIMEOUT_SECONDS: "10"
+  KUBERNETES_TIMEOUT_SECONDS: "10"
   METRICS_MAX_AGE_SECONDS: "120"
   # Point this at the HolmesGPT Service reachable from the KubePilot namespace.
   HOLMES_API_URL: "http://holmes:5050"

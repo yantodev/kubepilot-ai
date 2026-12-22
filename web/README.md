@@ -27,12 +27,12 @@ When OIDC variables are absent, the UI runs in local-development mode. The backe
 
 ## Live data
 
-- Live cluster telemetry polls FastAPI/Prometheus every 30 seconds.
-- Live recommendations are derived from Prometheus workload P95 queries.
+- Live cluster telemetry polls the Kubernetes API and metrics-server through FastAPI every 30 seconds.
+- Live recommendations are derived from current metrics-server workload usage; they are not P95 calculations.
 - Approval queue and audit trail use the governance API.
-- Overview and Workloads use the current Prometheus snapshot and fail closed when telemetry is unavailable or malformed. Historical utilization, SLO compliance, alert counts, and optimization scores are not displayed until the API exposes those series.
+- Overview and Workloads use the current Kubernetes snapshot and fail closed when telemetry is unavailable or malformed. Historical utilization, P95, SLO compliance, alert counts, and optimization scores are not displayed because metrics-server does not expose those series.
 
-Configure `NEXT_PUBLIC_API_BASE_URL` to the FastAPI origin. See [../docs/integration.md](../docs/integration.md) for Prometheus requirements, OIDC claims, roles, and backend configuration.
+Configure `NEXT_PUBLIC_API_BASE_URL` to the FastAPI origin. Import or paste a kubeconfig in Dashboard → Add cluster. See [../docs/integration.md](../docs/integration.md) for metrics-server requirements, OIDC claims, roles, and backend configuration.
 
 ## Safety
 

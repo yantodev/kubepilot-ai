@@ -2,30 +2,32 @@
 
 ## Current implementation boundary
 
-This release adds read-only Prometheus monitoring, deterministic P95 recommendations, OIDC access-token validation, role checks, a database-backed approval queue, and audit events. It does **not** write to Kubernetes.
+This release adds read-only Kubernetes API and metrics-server monitoring, deterministic current-usage recommendations, OIDC access-token validation, role checks, a database-backed approval queue, and audit events. It does **not** write to Kubernetes.
 
 | Capability | Status | Notes |
 |---|---|---|
-| FastAPI ↔ Prometheus | Implemented | Prometheus HTTP API, query timeouts, configurable URL |
+| FastAPI ↔ Kubernetes | Implemented | Encrypted kubeconfig, read-only Kubernetes API, query timeouts |
 | Live cluster telemetry | Implemented | CPU, memory working set, running/pending pods, Ready/total nodes |
-| Workload telemetry | Implemented | Pod-level CPU/memory and 24h P95 query; requires kube-state-metrics/cAdvisor |
-| Recommendations | Implemented | Deterministic P95 calculation with safety factors and stale-metric rejection |
+| Workload telemetry | Implemented | Pod-level current CPU/memory and resource requests from metrics-server |
+| Recommendations | Implemented | Deterministic current-usage calculation with safety factors and stale-metric rejection |
 | LLM explanation | Implemented through HolmesGPT | Holmes receives evidence only; deterministic code owns numeric decisions |
 | OIDC login | Implemented foundation | Authorization Code + PKCE browser client; configure an OIDC provider |
 | RBAC | Implemented | viewer/operator/admin role checks in API; server-side enforcement |
 | Approval and audit | Implemented, recommendation-only | Cluster-bound proposals; a different admin approves; admins may reject their own proposals; atomic SQL audit |
 | Kubernetes dynamic tuning | Disabled | No Kubernetes writer/controller; endpoint always fails closed |
 
-## Prometheus requirements
+## Kubeconfig and metrics-server requirements
 
-Configure monitoring targets from the dashboard's **Dashboard** menu. Each cluster stores its Prometheus URL and optional bearer token in the KubePilot database; the API no longer requires `PROMETHEUS_URL` or a Prometheus token in `.env`. Use the **Test connection** action before saving a target. The default queries require:
-- cAdvisor/container metrics such as `container_cpu_usage_seconds_total` and `container_memory_working_set_bytes`
-- kube-state-metrics series such as `kube_pod_status_phase`, `kube_node_info`, and `kube_node_status_condition`
-- Pod labels `namespace` and `pod` retained by Prometheus relabeling
+Configure monitoring targets from the dashboard's **Dashboard** menu by importing a kubeconfig file or pasting its contents. The API validates the current context, rejects `exec`, `auth-provider`, `tokenFile`, and insecure TLS credentials, then encrypts the kubeconfig with `KUBECONFIG_ENCRYPTION_KEY` before storing it. The kubeconfig is never returned to the browser and KubePilot never executes a command from it. Use **Test connection** before saving.
 
-The current workload unit is **Pod**, not Deployment/StatefulSet. The P95 is calculated over a 24-hour PromQL subquery at a 5-minute resolution. Workload recommendations also query current CPU/memory requests, CPU throttling, and OOMKilled-last-termination signals when those kube-state-metrics/cAdvisor series are available. SLO breach detection is not yet connected to a service-specific SLI/SLO source, so do not interpret the recommendation output as SLO-aware until that integration is configured. Validate query cost and metric retention on your Prometheus deployment before production use.
+The selected cluster must expose:
+- Kubernetes core API endpoints for `/version`, `/api/v1/nodes`, and `/api/v1/pods`
+- the `metrics.k8s.io/v1beta1` API for node and Pod metrics, normally provided by metrics-server
+- RBAC permission to read nodes, Pods, and metrics API resources
 
-Prometheus queries are read-only. Do not expose Prometheus directly to browsers; only the API should reach it.
+The current workload unit is **Pod**, not Deployment/StatefulSet. CPU and memory are current metrics-server usage values, while resource requests come from Pod specs. metrics-server does not provide historical P95, OOM history, or CPU throttling history; those fields remain unavailable and are never inferred as zero. Current-usage recommendations must therefore be validated against peak traffic, startup behavior, HPA targets, and node capacity before approval. SLO breach detection is not connected to a service-specific SLI/SLO source.
+
+KubePilot calls Kubernetes only from the API server. Do not put kubeconfigs, bearer credentials, or Kubernetes endpoints in `NEXT_PUBLIC_*` browser variables.
 
 ## OIDC and RBAC
 
@@ -60,6 +62,9 @@ AUTH_AUDIENCE=kubepilot-api
 AUTH_ROLE_CLIENT_ID=kubepilot-api
 CORS_ORIGINS=https://kubepilot.example.com
 DATABASE_URL=postgresql+psycopg://kubepilot:CHANGE_ME@postgres:5432/kubepilot
+KUBERNETES_TIMEOUT_SECONDS=10
+# Secret: generate with Fernet.generate_key(); never commit the value.
+KUBECONFIG_ENCRYPTION_KEY=CHANGE_ME
 DYNAMIC_TUNING_ENABLED=false
 ```
 
@@ -74,7 +79,7 @@ The browser client stores the OIDC user in session storage. Use HTTPS, strict re
 
 ## Approval and audit semantics
 
-A new change request requires an explicit `cluster_id` and stores a proposed CPU/memory request, server-generated rationale, requester, decision maker, status, and timestamps. Submission and approval both re-query that cluster's Prometheus evidence and compare the proposed values against the current deterministic, policy-guarded candidate. Missing, stale, malformed, contradictory, OOM-positive, or explicit SLO-breach evidence blocks approval; changed resource candidates require resubmission. OOM evidence must be present rather than silently inferred as zero. A requester cannot approve their own request; an administrator may reject their own proposal. The audit endpoint is admin-only.
+A new change request requires an explicit `cluster_id` and stores a proposed CPU/memory request, server-generated rationale, requester, decision maker, status, and timestamps. Submission and approval both re-query that cluster's Kubernetes/metrics-server evidence and compare the proposed values against the current deterministic, policy-guarded candidate. Missing, stale, malformed, contradictory, unavailable safety evidence, or explicit SLO-breach evidence blocks approval; changed resource candidates require resubmission. A requester cannot approve their own request; an administrator may reject their own proposal. The audit endpoint is admin-only.
 
 Request creation and its audit event are committed together. Decisions use a conditional pending-to-final transition and commit the audit event in the same transaction, preventing competing reviewers from recording contradictory decisions. These are operational records, not Kubernetes writes.
 
@@ -116,16 +121,16 @@ npm install
 npm run dev
 ```
 
-The dashboard shows a **Dashboard** menu containing one card per monitored cluster. Administrators can add, test, edit, enable/disable, and delete Prometheus targets from that menu; saved bearer tokens are never returned to the browser. The selected cluster drives Overview, Workloads, Monitoring, and recommendations. Historical utilization, SLO compliance, alert counts, and optimization scores are omitted until the API exposes those series; the frontend fails closed instead of showing preview values.
+The dashboard shows a **Dashboard** menu containing one card per monitored cluster. Administrators can import/paste, test, edit, enable/disable, and delete kubeconfig-backed clusters from that menu; saved kubeconfigs are encrypted and never returned to the browser. The selected cluster drives Overview, Workloads, Monitoring, and recommendations. Historical utilization, P95, SLO compliance, alert counts, and optimization scores are omitted; the frontend fails closed instead of showing preview values.
 
-Recommendations are classified deterministically as `health`, `warning`, or `danger`. Warning and danger items are analyzed automatically with `POST /v1/recommendations/ai-analysis` using a server-side Prometheus snapshot. Health items do not call the LLM automatically; they show an **Analyze with AI** action for on-demand analysis. The list is paginated with a maximum of 5 items per page. HolmesGPT provides a summary, priority, confidence, risks, and next steps; deterministic P95 calculations and policy guardrails remain authoritative for CPU/memory numbers. KubePilot instructs Holmes not to call tools for this evidence-only request, and the result is validated against a strict JSON schema. Configure the integration with `HOLMES_API_URL`, `HOLMES_MODEL`, `HOLMES_API_KEY` (when Holmes authentication is enabled), and `HOLMES_TIMEOUT_SECONDS`. If Holmes is unavailable, the deterministic recommendation remains available and no fake AI result is displayed.
+Recommendations are classified deterministically as `health`, `warning`, or `danger`. Warning and danger items are analyzed automatically with `POST /v1/recommendations/ai-analysis` using a server-side Kubernetes snapshot. Health items do not call the LLM automatically; they show an **Analyze with AI** action for on-demand analysis. The list is paginated with a maximum of 5 items per page. HolmesGPT provides a summary, priority, confidence, risks, and next steps; deterministic current-usage calculations and policy guardrails remain authoritative for CPU/memory numbers. KubePilot instructs Holmes not to call tools for this evidence-only request, and the result is validated against a strict JSON schema. Configure the integration with `HOLMES_API_URL`, `HOLMES_MODEL`, `HOLMES_API_KEY` (when Holmes authentication is enabled), and `HOLMES_TIMEOUT_SECONDS`. If Holmes is unavailable, the deterministic recommendation remains available and no fake AI result is displayed.
 
 For Kubernetes, put `HOLMES_API_KEY` in `kubepilot-api-secret` only when the Holmes API requires authentication. Keep the upstream LLM key in the Holmes deployment's Secret; never place either key in `NEXT_PUBLIC_*` variables or send them from the browser. The KubePilot API must be able to resolve and reach `HOLMES_API_URL` from its runtime network.
 
 
 ## Kubernetes deployment configuration
 
-The API Deployment consumes `kubepilot-api-config` and `kubepilot-api-secret` through `envFrom`. Update the Keycloak issuer, JWKS URL, audience, role client ID, and frontend origin in `deploy/kubernetes/configmap.yaml`. Prometheus targets are created and managed from the dashboard, and are persisted in the API database volume. Create the database secret through your secret manager (do not commit real credentials):
+The API Deployment consumes `kubepilot-api-config` and `kubepilot-api-secret` through `envFrom`. Update the Keycloak issuer, JWKS URL, audience, role client ID, frontend origin, and `KUBECONFIG_ENCRYPTION_KEY` secret in the deployment manifests. Kubeconfig-backed clusters are created and managed from the dashboard, and encrypted credentials are persisted in the API database volume. Create the database secret through your secret manager (do not commit real credentials):
 
 ```bash
 kubectl apply -f deploy/kubernetes/namespace.yaml

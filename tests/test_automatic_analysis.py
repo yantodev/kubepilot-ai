@@ -11,8 +11,8 @@ def make_row(name, throttle=0.0, oom=0.0):
     return {
         "namespace": "demo",
         "pod": name,
-        "cpu_p95_millicores": 100.0,
-        "memory_p95_mib": 200.0,
+        "cpu_millicores": 100.0,
+        "memory_mib": 200.0,
         "metrics_age_seconds": 20.0,
         "cpu_throttling_ratio": throttle,
         "oom_count_24h": oom,
@@ -29,7 +29,7 @@ def test_only_warning_and_danger_items_are_analyzed(monkeypatch):
         calls.append(evidence["workload"])
         return {"analysis": {"summary": "ok"}}
 
-    monkeypatch.setattr(routes, "prometheus", lambda _cluster_id: FakeClient())
+    monkeypatch.setattr(routes, "kubernetes", lambda _cluster_id: FakeClient())
     monkeypatch.setattr(routes, "workloads", fake_workloads)
     monkeypatch.setattr(routes, "analyze_evidence", fake_analyze)
     monkeypatch.setattr(routes, "llm_client", lambda: FakeClient())

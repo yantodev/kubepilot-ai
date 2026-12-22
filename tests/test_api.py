@@ -17,8 +17,8 @@ def test_endpoint_is_recommendation_only():
         json={
             "namespace": "demo",
             "workload": "api",
-            "cpu_p95_millicores": 250,
-            "memory_p95_mib": 430,
+            "cpu_millicores": 250,
+            "memory_mib": 430,
             "metrics_age_seconds": 30,
         },
     )

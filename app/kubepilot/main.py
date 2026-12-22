@@ -7,7 +7,6 @@ from kubepilot.api.auth import router as auth_router
 from kubepilot.api.clusters import router as clusters_router
 from kubepilot.api.governance import router as governance_router
 from kubepilot.api.monitoring import router as monitoring_router
-from kubepilot.api.prometheus_setup import router as prometheus_setup_router
 from kubepilot.api.routes import router as recommendations_router
 from kubepilot.api.tuning import router as tuning_router
 from kubepilot.audit.store import init_store
@@ -34,7 +33,6 @@ app.include_router(auth_router)
 app.include_router(clusters_router)
 app.include_router(recommendations_router)
 app.include_router(monitoring_router)
-app.include_router(prometheus_setup_router)
 app.include_router(governance_router)
 app.include_router(tuning_router)
 

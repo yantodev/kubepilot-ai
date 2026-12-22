@@ -6,9 +6,10 @@ def metrics(**overrides):
     data = {
         "namespace": "demo",
         "workload": "api",
-        "cpu_p95_millicores": 250,
-        "memory_p95_mib": 430,
+        "cpu_millicores": 250,
+        "memory_mib": 430,
         "metrics_age_seconds": 30,
+        "oom_count_24h": 0,
     }
     data.update(overrides)
     return WorkloadMetrics(**data)
@@ -31,7 +32,12 @@ def test_high_cpu_throttling_is_warning():
 
 def test_normal_workload_is_health():
     candidate = ResourceRecommendation(cpu_request_millicores=325, memory_request_mib=516, rationale=[])
-    assert recommendation_status(metrics(), candidate) == "health"
+    assert recommendation_status(metrics(oom_count_24h=0), candidate) == "health"
+
+
+def test_unknown_oom_history_is_danger():
+    candidate = ResourceRecommendation(cpu_request_millicores=325, memory_request_mib=516, rationale=[])
+    assert recommendation_status(metrics(oom_count_24h=None), candidate) == "danger"
 
 
 def test_classification_uses_same_freshness_policy_as_candidate():

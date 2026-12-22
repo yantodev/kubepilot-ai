@@ -6,11 +6,11 @@ class WorkloadMetrics(BaseModel):
 
     namespace: str = Field(min_length=1, max_length=63)
     workload: str = Field(min_length=1, max_length=253)
-    cpu_p95_millicores: float = Field(gt=0)
-    memory_p95_mib: float = Field(gt=0)
+    cpu_millicores: float = Field(gt=0)
+    memory_mib: float = Field(gt=0)
     metrics_age_seconds: float = Field(ge=0)
     slo_breach: bool = False
-    oom_count_24h: int = Field(default=0, ge=0)
+    oom_count_24h: int | None = Field(default=None, ge=0)
     cpu_throttling_ratio: float | None = Field(default=None, ge=0.0, le=1.0)
 
 
