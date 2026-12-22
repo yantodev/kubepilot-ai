@@ -117,7 +117,9 @@ start_all() {
   prepare_backend
   prepare_frontend
 
-  start_service api "$LOG_DIR/api.log" "$VENV_DIR/bin/uvicorn" \
+  # Invoke Uvicorn through the active interpreter. The console-script shebang
+  # can retain an absolute path when this checkout or virtualenv is moved.
+  start_service api "$LOG_DIR/api.log" "$VENV_DIR/bin/python" -m uvicorn \
     kubepilot.main:app --app-dir "$ROOT_DIR/app" --host "$API_HOST" --port "$API_PORT" --reload
 
   start_service web "$LOG_DIR/web.log" npm --prefix "$ROOT_DIR/web" run dev -- \
